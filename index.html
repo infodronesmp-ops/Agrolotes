@@ -427,7 +427,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v226</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v227</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -14935,6 +14935,26 @@ function vculOut(){
 renderDashboard();
 restaurarBorradorSiExiste();
 generarTareasRecurrentesActivas();
+// ✕ en TODAS las fechas de la app (en Android el calendario no trae "Borrar"): filtros, formularios y tablas, también las que se dibujan después
+(function(){
+  function mejorar(el){
+    if(el.dataset.xq)return;el.dataset.xq='1';
+    const nx=el.nextElementSibling;
+    if(nx&&nx.tagName==='BUTTON'&&/✕/.test(nx.textContent)&&/Quitar|Borrar/i.test((nx.title||'')+nx.textContent))return; // ya tiene el suyo
+    const ancho=el.classList.contains('fi')&&!/width/.test(el.getAttribute('style')||'');
+    const w=document.createElement('span');w.className='xq-wrap';
+    w.style.cssText=ancho?'display:flex;gap:4px;align-items:center;width:100%':'display:inline-flex;gap:3px;align-items:center;vertical-align:middle';
+    el.parentNode.insertBefore(w,el);w.appendChild(el);
+    if(ancho){el.style.flex='1';el.style.minWidth='0';}
+    const b=document.createElement('button');b.type='button';b.className='xq-btn';b.textContent='✕';b.title='Borrar esta fecha';
+    b.style.cssText='flex:none;border:1px solid var(--border);background:var(--card);color:var(--text2);border-radius:6px;padding:0 8px;min-height:30px;font-size:14px;line-height:1;cursor:pointer';
+    b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
+    w.appendChild(b);
+  }
+  function barrer(root){if(root.querySelectorAll)root.querySelectorAll('input[type=date]').forEach(mejorar);}
+  barrer(document);
+  new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.matches&&n.matches('input[type=date]'))mejorar(n);barrer(n);}));}).observe(document.body,{childList:true,subtree:true});
+})();
 // Botón "✕ Quitar" junto a las fechas (en Android el calendario no siempre trae "Borrar")
 ['act-fecha-real','tl-act-fecha-real','act-fecha','act-fecha-fin'].forEach(id=>{
   const el=document.getElementById(id);if(!el||el.dataset.quitar)return;el.dataset.quitar='1';
