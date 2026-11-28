@@ -427,7 +427,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v224</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v226</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1425,7 +1425,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
       <div id="act-m-filtro-resumen" class="ph" style="display:none;font-size:11px;color:var(--text3);margin-bottom:8px"></div>
       <div id="act-m-selbar" class="ph" style="display:none;flex-direction:column;gap:8px;background:var(--accent-bg);border:1px solid var(--accent);border-radius:var(--r);padding:8px 12px;margin-bottom:10px">
         <div class="rf" style="gap:10px;align-items:center;flex-wrap:wrap">
-          <span style="font-size:12px"><strong id="act-m-selcount">0</strong> seleccionado(s)</span>
+          <span style="font-size:12px"><strong id="act-m-selcount">0</strong> seleccionado(s)<span id="act-m-selhid" class="muted" style="font-size:11px"></span></span>
           <button class="btn bs bxs" onclick="actMDeseleccionarTodo()">✕ Deseleccionar todos</button>
           <button class="btn bp bxs" onclick="actMGenerarOT()">📋 Generar OT unificada</button>
           <span class="muted" style="font-size:10px">La OT solo toma los seleccionados que tengan una Aplicación generada (venga o no de un relevamiento).</span>
@@ -5403,6 +5403,7 @@ function toggleSidebar(force){
 function navTo(id,params={}){
   toggleSidebar(false); // en celular, elegir una solapa cierra el menú
   _prevPage=document.querySelector('.page.active')?.id?.replace('page-','') || 'dashboard';
+  if(_prevPage==='actividades'&&id!=='actividades'){try{_actMSelected.clear();}catch(e){}}
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
   document.getElementById('page-'+id).classList.add('active');
@@ -11880,6 +11881,7 @@ function renderActividadesMaster(){
   renderFranjaGenerales();
   const cont=document.getElementById('act-m-body');if(!cont)return;
   _actMFiltroInit=true;
+  _actMVis=new Set();
   const q=(document.getElementById('act-m-search')?.value||'').toLowerCase();
   const fAccionable=document.getElementById('act-m-accionable')?.value||'';
   const fCreadaDesde=document.getElementById('act-m-creada-desde')?.value||'';
@@ -12239,7 +12241,7 @@ function renderActividadesMaster(){
     // si hay o no fecha de realización).
     const estadoBadge=f.estado==='Realizada'?'<span class="badge bg-green">✅ Realizada</span>'
       :'<span class="badge bg-blue">🕒 Pendiente</span>';
-    const fechaRealCell=`<input type="date" class="fi" style="font-size:10px;padding:2px 3px;width:86px" value="${f.fechaRealizacion||''}" onchange="${f.esRelev?`actMEditarFechaRealizacion('${f.id}',true,this.value)`:`actMEditarFechaRealizacion('${f.id}',false,this.value)`}">${f.fechaRealizacion?`<div class="muted" style="font-size:10px;margin-top:1px;white-space:nowrap" title="Días desde la realización hasta hoy">⏱ ${haceCuantoTexto(diasDesde(f.fechaRealizacion))}</div>`:''}`;
+    const fechaRealCell=`<div style="display:flex;gap:3px;align-items:center"><input type="date" class="fi" style="font-size:10px;padding:2px 3px;width:86px" value="${f.fechaRealizacion||''}" onchange="${f.esRelev?`actMEditarFechaRealizacion('${f.id}',true,this.value)`:`actMEditarFechaRealizacion('${f.id}',false,this.value)`}">${f.fechaRealizacion?`<button type="button" class="btn bs" title="Quitar la fecha de realización (vuelve a Pendiente)" onclick="event.stopPropagation();actMEditarFechaRealizacion('${f.id}',${f.esRelev?'true':'false'},'')" style="padding:2px 7px;font-size:13px;min-height:28px">✕</button>`:''}</div>${f.fechaRealizacion?`<div class="muted" style="font-size:10px;margin-top:1px;white-space:nowrap" title="Días desde la realización hasta hoy">⏱ ${haceCuantoTexto(diasDesde(f.fechaRealizacion))}</div>`:''}`;
     const loteLink=f.loteId
       ?`<a href="#" onclick="event.preventDefault();navTo('lote',{loteId:'${f.loteId}',cliId:'${f.clienteId}',campoId:'${f.campoId}'})" style="color:var(--accent);font-weight:500">${f.loteNombre}</a>`
       :`<span class="badge bg-purple" style="font-size:9px" title="Actividad general — no está ligada a ningún lote en particular">general</span>`;
@@ -12274,6 +12276,7 @@ function renderActividadesMaster(){
     const mejoraF=f.mejoraId?(DB.mejoras||[]).find(m=>m.id===f.mejoraId):null;
     const mejoraVencidaF=mejoraF&&mejoraF.fechaLimite&&f.estado==='Pendiente'&&f.fechaFin&&f.fechaFin>mejoraF.fechaLimite;
     const mejoraBadgeF=f.mejoraProgramada?` <span class="mejora-pill" style="${mejoraVencidaF?'background:#ef5350;color:#fff':''}" title="${mejoraF?(mejoraF.nombre+(mejoraVencidaF?' — ⚠️ esta actividad vence después del límite de la Mejora ('+mejoraF.fechaLimite+')':'')).replace(/"/g,'&quot;'):'Mejora programada (vínculo roto o eliminada)'}"><a href="#" onclick="event.preventDefault();event.stopPropagation();${mejoraF?`navTo('mejora-detail',{mejoraId:'${mejoraF.id}'})`:''}" style="color:inherit;text-decoration:none">🔧${mejoraF?' '+mejoraF.nombre:''}${mejoraVencidaF?' ⚠️':''}</a></span>`:'';
+    _actMVis.add(f.id);
     const chk=`<input type="checkbox" ${_actMSelected.has(f.id)?'checked':''} onchange="actMToggleSel('${f.id}',${f.esRelev},this.checked)">`;
     // Código corto (R1, A1...) de esta fila, y del relevamiento vinculado si
     // esta fila es una Actividad derivada de uno — así se ve de un vistazo
@@ -12291,9 +12294,9 @@ function renderActividadesMaster(){
       {k:'resp',w:100,html:`<td style="font-size:11px">${f.responsable?`<span class="vresp" title="${hEsc(f.responsable)}">👤 ${hEsc(f.responsable)}</span>`:'<span class="muted">—</span>'}</td>`},
       {k:'creada',w:72,html:`<td class="mono muted" style="font-size:10px;white-space:nowrap">${f.creada||'—'}</td>`},
       {k:'cultivo',w:72,html:`<td>${f.cultivo?`<span class="badge bg-amber">${f.cultivo}</span>`:'<span class="muted">—</span>'}</td>`},
-      {k:'inicio',w:92,html:`<td><input type="date" class="fi" style="font-size:10px;padding:2px 3px;width:86px" value="${f.fecha||''}" onchange="actMEditarFecha('${f.id}',${f.esRelev},'inicio',this.value)"></td>`},
-      {k:'limite',w:92,html:`<td><input type="date" class="fi" style="font-size:10px;padding:2px 3px;width:86px" value="${f.fechaFin||''}" onchange="actMEditarFecha('${f.id}',${f.esRelev},'limite',this.value)"></td>`},
-      {k:'realizacion',w:92,html:`<td style="background:var(--accent-bg)">${fechaRealCell}</td>`},
+      {k:'inicio',w:122,html:`<td><div style="display:flex;gap:3px;align-items:center"><input type="date" class="fi" style="font-size:10px;padding:2px 3px;width:86px" value="${f.fecha||''}" onchange="actMEditarFecha('${f.id}',${f.esRelev},'inicio',this.value)">${f.fecha?`<button type="button" class="btn bs" title="Quitar la fecha" onclick="event.stopPropagation();actMEditarFecha('${f.id}',${f.esRelev},'inicio','')" style="padding:2px 7px;font-size:13px;min-height:28px">✕</button>`:''}</div></td>`},
+      {k:'limite',w:122,html:`<td><div style="display:flex;gap:3px;align-items:center"><input type="date" class="fi" style="font-size:10px;padding:2px 3px;width:86px" value="${f.fechaFin||''}" onchange="actMEditarFecha('${f.id}',${f.esRelev},'limite',this.value)">${f.fechaFin?`<button type="button" class="btn bs" title="Quitar la fecha" onclick="event.stopPropagation();actMEditarFecha('${f.id}',${f.esRelev},'limite','')" style="padding:2px 7px;font-size:13px;min-height:28px">✕</button>`:''}</div></td>`},
+      {k:'realizacion',w:122,html:`<td style="background:var(--accent-bg)">${fechaRealCell}</td>`},
       {k:'urgencia',w:100,html:`<td style="font-size:11px">${u?`<span class="${u.accionable?'':'muted'}">${u.icono} ${u.texto}</span>`:'—'}</td>`},
       {k:'estado',w:90,html:`<td>${estadoBadge}</td>`},
       {k:'acciones',w:115,html:`<td class="rf ph">${acciones}</td>`},
@@ -12308,9 +12311,9 @@ function renderActividadesMaster(){
     {k:'resp',w:100,html:thS('Responsable','responsable')},
     {k:'creada',w:72,html:thS('Creada','creada')},
     {k:'cultivo',w:72,html:thS('Cultivo','cultivo')},
-    {k:'inicio',w:92,html:thS('Fecha inicio','inicio')},
-    {k:'limite',w:92,html:thS('Fecha límite','limite')},
-    {k:'realizacion',w:92,html:thS('Realización','realizacion')},
+    {k:'inicio',w:122,html:thS('Fecha inicio','inicio')},
+    {k:'limite',w:122,html:thS('Fecha límite','limite')},
+    {k:'realizacion',w:122,html:thS('Realización','realizacion')},
     {k:'urgencia',w:100,html:thS('Vencimiento','urgencia')},
     {k:'estado',w:90,html:thS('Estado','estado')},
     {k:'acciones',w:115,html:'<th class="ph"></th>'},
@@ -12368,10 +12371,7 @@ function renderActividadesMaster(){
   // La barra de selección se sincroniza acá, una sola vez, para que quede bien
   // sea cual sea el camino que cambió la selección (fila suelta, o el checkbox
   // del encabezado de un grupo entero).
-  const bar=document.getElementById('act-m-selbar');
-  if(bar)bar.style.display=_actMSelected.size?'flex':'none';
-  const cnt=document.getElementById('act-m-selcount');
-  if(cnt)cnt.textContent=_actMSelected.size;
+  _actMBarra();
 }
 function editRelevFromMaster(relevId){
   openModalRelev(relevId);
@@ -12404,12 +12404,18 @@ function actMInvSortBy(col){
 // Selección de renglones para generar una OT unificada o editar varios a la vez
 // (fecha inicio/límite/estado) — mismo casillero sirve para las dos cosas.
 const _actMSelected=new Map(); // id -> esRelev
+let _actMVis=new Set(); // ids que se ven ahora (con el filtro actual)
+// Las acciones masivas tocan SOLO lo seleccionado que se ve con el filtro actual
+function _actMSelVis(){return new Map([..._actMSelected].filter(([id])=>_actMVis.has(id)));}
+function _actMBarra(){
+  const bar=document.getElementById('act-m-selbar');if(bar)bar.style.display=_actMSelected.size?'flex':'none';
+  const nv=_actMSelVis().size,oc=_actMSelected.size-nv;
+  const cnt=document.getElementById('act-m-selcount');if(cnt)cnt.textContent=nv;
+  const h=document.getElementById('act-m-selhid');if(h)h.textContent=oc>0?` (+${oc} oculto${oc>1?'s':''} por el filtro: no se tocan)`:'';
+}
 function actMToggleSel(id,esRelev,checked){
   if(checked)_actMSelected.set(id,esRelev);else _actMSelected.delete(id);
-  const bar=document.getElementById('act-m-selbar');
-  if(bar)bar.style.display=_actMSelected.size?'flex':'none';
-  const cnt=document.getElementById('act-m-selcount');
-  if(cnt)cnt.textContent=_actMSelected.size;
+  _actMBarra();
 }
 function actMDeseleccionarTodo(){
   _actMSelected.clear();
@@ -12426,9 +12432,9 @@ function actMToggleGrupo(str,checked){
   renderActividadesMaster();
 }
 function actMGenerarOT(){
-  if(!_actMSelected.size)return;
+  if(!_actMSelVis().size){mostrarSnackbar('No hay seleccionados a la vista con este filtro','amber');return;}
   const ids=[];
-  _actMSelected.forEach((esRelev,id)=>{
+  _actMSelVis().forEach((esRelev,id)=>{
     if(esRelev){
       // Fila de Relevamiento: se busca su Aplicación vinculada
       const act=(DB.actividades||[]).find(a=>a.relevId===id&&a.tipo==='Aplicación');
@@ -12444,7 +12450,7 @@ function actMGenerarOT(){
   navTo('ot',{ids:unicos});
 }
 function actMAplicarMasivo(){
-  if(!_actMSelected.size)return;
+  if(!_actMSelVis().size){mostrarSnackbar('No hay seleccionados a la vista con este filtro','amber');return;}
   const nIni=document.getElementById('act-m-bulk-inicio')?.value||'';
   const nLim=document.getElementById('act-m-bulk-limite')?.value||'';
   const nReal=document.getElementById('act-m-bulk-realizacion')?.value||'';
@@ -12453,7 +12459,7 @@ function actMAplicarMasivo(){
   if(nResp)respRegistrar(nResp);
   if(!nIni&&!nLim&&!nReal&&!nQuitar&&!nResp){mostrarSnackbar('⚠️ Elegí al menos un campo para aplicar','amber');return;}
   let cambios=0;
-  _actMSelected.forEach((esRelev,id)=>{
+  _actMSelVis().forEach((esRelev,id)=>{
     if(esRelev){
       const r=DB.relevamientos.find(x=>x.id===id);if(!r)return;
       if(nIni)r.fechaInicio=nIni;
@@ -12481,16 +12487,16 @@ function actMAplicarMasivo(){
   renderActividadesMaster();
 }
 function actMEliminarMasivo(){
-  if(!_actMSelected.size)return;
-  const n=_actMSelected.size;
+  if(!_actMSelVis().size){mostrarSnackbar('No hay seleccionados a la vista con este filtro','amber');return;}
+  const n=_actMSelVis().size;
   confirmarAccion(`¿Eliminar ${n} seleccionado(s)? Quedan 30 días en la Papelera por si hace falta recuperarlos.`,()=>{
     let cambios=0;
-    _actMSelected.forEach((esRelev,id)=>{
+    _actMSelVis().forEach((esRelev,id)=>{
       if(esRelev){const r=DB.relevamientos.find(x=>x.id===id);if(r){r.borrado=true;r.fechaBorrado=hoyLocal();r.borradoTs=Date.now();cambios++;}}
       else{const a=DB.actividades.find(x=>x.id===id);if(a){a.borrado=true;a.fechaBorrado=hoyLocal();a.borradoTs=Date.now();cambios++;}}
     });
     save();
-    _actMSelected.clear();
+    _actMSelVis().forEach((v,id)=>_actMSelected.delete(id));
     const bar=document.getElementById('act-m-selbar');if(bar)bar.style.display='none';
     mostrarSnackbar(`✅ ${cambios} eliminado(s) — quedan en la Papelera`);
     refrescarVistasActividad();
@@ -12500,7 +12506,7 @@ function actMEliminarMasivo(){
 // nunca una sola pegada a todos, porque cada una tiene que poder quedar
 // Pendiente o Realizada por su cuenta (ej: se aplicó en 2 lotes, no en los otros 2).
 function actMCrearParaSeleccionados(){
-  if(!_actMSelected.size)return;
+  if(!_actMSelVis().size){mostrarSnackbar('No hay seleccionados a la vista con este filtro','amber');return;}
   const tipo=document.getElementById('act-m-bulk-crear-tipo').value;
   if(!tipo){mostrarSnackbar('⚠️ Elegí un tipo de actividad','amber');return;}
   const fIni=document.getElementById('act-m-bulk-crear-fecha-ini')?.value||null;
@@ -12509,7 +12515,7 @@ function actMCrearParaSeleccionados(){
   // se guarda su id — así la actividad nueva queda vinculada de verdad (se ve
   // el link en los dos sentidos, y si es Aplicación se lleva la foto del diagnóstico).
   const lotesUnicos=new Map(); // loteId -> {clienteId,campoId,relevId}
-  _actMSelected.forEach((esRelev,id)=>{
+  _actMSelVis().forEach((esRelev,id)=>{
     let loteId,clienteId,campoId,relevId=null;
     if(esRelev){
       const r=DB.relevamientos.find(x=>x.id===id);if(!r)return;
