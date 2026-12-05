@@ -428,7 +428,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v232</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v234</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -778,6 +778,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
     <div class="page" id="page-productos">
       <div class="rf mb16 ph" style="gap:8px;flex-wrap:wrap">
         <button class="btn bp bsm" onclick="openModalProducto()">+ Nueva solución</button>
+        <button class="btn bs bsm" onclick="prodTempAbrir()" title="Definir para cada producto si lo usás todo el año, por temporada o está pausado">📅 Uso y temporada</button>
         <input type="text" id="prod-search" class="fi" placeholder="Buscar nombre, P.A., familia..." style="width:220px" oninput="renderProductos()">
         <select id="prod-ftipo" class="fi" style="width:130px" onchange="renderProductos()"><option value="">Tipo...</option>
           <option>Herbicida</option><option>Fungicida</option><option>Insecticida</option><option>Fertilizante</option><option>Coadyuvante</option><option>Servicio / Mano de obra</option></select>
@@ -862,6 +863,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
           <label style="font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="cs-prog" onchange="renderCostosPage()"> Incluir programadas</label>
           <button class="btn bs" onclick="costosCfgAbrir()">⚙️ Tarifas</button>
         </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px"><span class="muted">Tildados:</span><button class="btn bs bxs" onclick="costosSeguroSel(true)">☂️ Sin seguro</button><button class="btn bs bxs" onclick="costosSeguroSel(false)">☂️ Con seguro</button><a href="#" onclick="costosTildarTodos(true);return false">tildar todos</a> · <a href="#" onclick="costosTildarTodos(false);return false">ninguno</a></div>
         <div id="cs-body"></div>
       </div>
     </div>
@@ -2201,6 +2203,13 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 </div>
 
 <!-- ══ MODAL LOTE ══ -->
+<div class="mo" id="modal-prod-uso">
+  <div class="modal" style="max-width:560px">
+    <div class="mh"><span class="mt">📅 Uso y temporada de los productos</span><button class="mx" onclick="closeModal('modal-prod-uso')">✕</button></div>
+    <div class="mb" style="max-height:68vh;overflow:auto"><div class="muted" style="font-size:12px;margin-bottom:8px">Así la app te avisa del precio solo cuando hace falta: los de todo el año siempre, los de temporada cuando se acerca su época, y los pausados nunca.</div><div id="pu-body"></div></div>
+    <div class="mf"><button class="btn bs" onclick="prodUsoSugerirTodo()">✨ Sugerir según mi historial</button><button class="btn bp" onclick="prodUsoGuardar()">Guardar</button></div>
+  </div>
+</div>
 <div class="mo" id="modal-costos-det">
   <div class="modal" style="max-width:820px">
     <div class="mh"><span class="mt" id="csd-tit">Costos</span><button class="mx" onclick="closeModal('modal-costos-det')">✕</button></div>
@@ -2371,6 +2380,11 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
             </div>
           </div>
         </div>
+        <div class="fg fg2">
+          <div class="field"><label>Uso del producto (para avisarte del precio)</label><select id="p-uso" class="fi" onchange="prodUsoCambio()"><option value="">Sin definir</option><option value="anio">Todo el año</option><option value="temp">Por temporada</option><option value="pausa">Pausado (no lo uso por ahora)</option></select></div>
+          <div class="field" id="p-temp-wrap" style="display:none"><label>Temporada (meses)</label><div class="rf" style="gap:6px"><select id="p-mdesde" class="fi"><option value="1">ene</option><option value="2">feb</option><option value="3">mar</option><option value="4">abr</option><option value="5">may</option><option value="6">jun</option><option value="7">jul</option><option value="8">ago</option><option value="9">sep</option><option value="10">oct</option><option value="11">nov</option><option value="12">dic</option></select><span>a</span><select id="p-mhasta" class="fi"><option value="1">ene</option><option value="2">feb</option><option value="3">mar</option><option value="4">abr</option><option value="5">may</option><option value="6">jun</option><option value="7">jul</option><option value="8">ago</option><option value="9">sep</option><option value="10">oct</option><option value="11">nov</option><option value="12">dic</option></select></div></div>
+        </div>
+        <div class="muted" id="p-precio-fecha" style="font-size:11px;margin-bottom:6px"></div>
         <div class="field"><label>Observaciones / Restricciones</label><textarea id="p-obs" class="fi" placeholder="PHI, intervalos, mezclas incompatibles..."></textarea></div>
       </div>
     </div>
@@ -2550,7 +2564,7 @@ function hitoTiposBase(){return[
   {id:'ht-det-enfermedad',nombre:'Primera detección de enfermedad',icono:'🍂',modo:'diag',cat:'Enfermedad'},
   {id:'ht-det-plaga',nombre:'Primera detección de plaga',icono:'🐛',modo:'diag',cat:'Plaga'},
 ];}
-function ddb(){return{clientes:[],campos:[],lotes:[],productos:[],relevamientos:[],actividades:[],pendientes:[],costosExtra:[],costosCfg:{},campanas:['2022/23','2023/24','2024/25','2025/26','2026/27'],cultivos:['Soja','Trigo','Maíz','Cebada','Girasol','Sorgo','Barbecho'],malezas:[],ots:[],loteCultivos:{},campanaActiva:'2025/26',subcoadyuvantes:[],tareasRecurrentes:[],mejoras:[],hitos:[],hitoTipos:[],cierreCultivo:cierreCultivoDefault(),cierreOverride:{}};}
+function ddb(){return{clientes:[],campos:[],lotes:[],productos:[],relevamientos:[],actividades:[],pendientes:[],costosExtra:[],costosExcluir:[],costosCfg:{},campanas:['2022/23','2023/24','2024/25','2025/26','2026/27'],cultivos:['Soja','Trigo','Maíz','Cebada','Girasol','Sorgo','Barbecho'],malezas:[],ots:[],loteCultivos:{},campanaActiva:'2025/26',subcoadyuvantes:[],tareasRecurrentes:[],mejoras:[],hitos:[],hitoTipos:[],cierreCultivo:cierreCultivoDefault(),cierreOverride:{}};}
 // Defaults de cierre de campaña por cultivo (editables en "📅 Cierre de
 // campaña por cultivo", en Cultivos). soloDia/Mes/Anio = cuando el cultivo es
 // el único o el de 1ª (sin 2ª); segDia/Mes/Anio = cuando actúa como cultivo
@@ -2599,7 +2613,9 @@ let DB=(()=>{try{return JSON.parse(localStorage.getItem(SK))||ddb();}catch{retur
   if(!Array.isArray(DB.mejoras))DB.mejoras=[];
   if(!Array.isArray(DB.hitos))DB.hitos=[];
   if(!Array.isArray(DB.pendientes))DB.pendientes=[];
+  (DB.productos||[]).forEach(p=>{if(parseFloat(p.precio)>0&&!p.precioFecha)p.precioFecha=hoyLocal();});
   if(!Array.isArray(DB.costosExtra))DB.costosExtra=[];
+  if(!Array.isArray(DB.costosExcluir))DB.costosExcluir=[];
   if(!DB.costosCfg||typeof DB.costosCfg!=='object')DB.costosCfg={};
   if(!Array.isArray(DB.hitoTipos)||!DB.hitoTipos.length)DB.hitoTipos=hitoTiposBase();
   // ── Migración formato anidado → plano ──
@@ -3064,9 +3080,9 @@ function _revKey(it){return it.k==='falta'?'F:'+it.o.lote.id+'|'+it.o.k:(it.k===
 function _revPasaFiltro(it){
   const cli=document.getElementById('rev-cli')?.value||'',q=(document.getElementById('rev-q')?.value||'').toLowerCase().trim();
   const o=it.k==='falta'?it.o.lote:it.o;
-  if(cli&&it.k!=='prod'&&it.k!=='mal'&&o.clienteId!==cli)return false;
+  if(cli&&it.k!=='prod'&&it.k!=='mal'&&it.k!=='pprec'&&it.k!=='pusoinfo'&&o.clienteId!==cli)return false;
   if(q){
-    const donde=it.k==='prod'?(it.o.nombre||''):it.k==='mal'?((it.o.cientifico||'')+' '+(it.o.comun||'')):it.k==='falta'?_itemDonde({clienteId:o.clienteId,campoId:o.campoId,loteNombre:o.nombre}):(it.k==='lote'||it.k==='lcult'||it.k==='lrel')?_itemDonde({clienteId:o.clienteId,campoId:o.campoId,loteNombre:o.nombre}):_itemDonde(o);
+    const donde=(it.k==='prod'||it.k==='pprec')?(it.o.nombre||''):it.k==='mal'?((it.o.cientifico||'')+' '+(it.o.comun||'')):it.k==='falta'?_itemDonde({clienteId:o.clienteId,campoId:o.campoId,loteNombre:o.nombre}):(it.k==='lote'||it.k==='lcult'||it.k==='lrel')?_itemDonde({clienteId:o.clienteId,campoId:o.campoId,loteNombre:o.nombre}):_itemDonde(o);
     const txt=(donde+' '+(it.k==='falta'?it.o.txt+' '+it.o.cultivo:(o.tipo||''))+' '+(o.responsable||'')).toLowerCase();
     if(!txt.includes(q))return false;
   }
@@ -3156,6 +3172,98 @@ function obligNoHizo(i){
   save();renderRevisar();
   mostrarSnackbar(`Anotado: "${f.txt}" no se hizo en ${l.nombre}`,'blue');
 }
+function cicloAlertas(){
+  const camp=getCampanaActiva();if(!camp)return[];const out=[];
+  (DB.lotes||[]).forEach(l=>{
+    if(!cultivosRolDeLote(l.id,camp).length)return;
+    const items=planItemsDeLote(l.id,camp).filter(i=>!i.esRelev&&i.estado==='Realizada'&&i.real);
+    const sies=items.filter(i=>i.tipo==='Siembra').map(i=>i.real).sort();if(!sies.length)return;
+    const sie=sies[0],nh=l.noHizo||{};
+    if(!items.some(i=>(i.tipo==='Aplicación'||i.tipo==='Laboreo mecánico')&&i.real<=sie)&&!nh[camp+'|ciclo_barb'])out.push({k:'ciclo',o:l,tipo:'barb',txt:'Sin aplicación ni laboreo antes de la siembra ('+sie.slice(8,10)+'/'+sie.slice(5,7)+')'});
+    if(items.some(i=>i.tipo==='Cosecha')&&!items.some(i=>i.tipo==='Aplicación'&&i.real>sie)&&!nh[camp+'|ciclo_post'])out.push({k:'ciclo',o:l,tipo:'post',txt:'Tiene cosecha pero ninguna aplicación después de la siembra'});
+  });
+  return out.sort((a,b)=>(a.o.clienteId||'').localeCompare(b.o.clienteId||'')||naturalCmp(a.o.nombre,b.o.nombre));
+}
+function cicloOk(loteId,tipo){
+  const l=DB.lotes.find(x=>x.id===loteId);if(!l)return;
+  l.noHizo=Object.assign({},l.noHizo||{},{[getCampanaActiva()+'|ciclo_'+tipo]:true});save();renderRevisar();
+}
+function productosUsadosSinPrecio(){
+  const camp=getCampanaActiva(),ids=new Set();
+  (DB.actividades||[]).forEach(a=>{if(a.borrado||a.campaña!==camp)return;(a.productos||[]).forEach(p=>{if(!p.precioUSD)ids.add(p.productoId);});});
+  return (DB.productos||[]).filter(pr=>ids.has(pr.id)&&!(parseFloat(pr.precio)>0)&&!/servicio|mano de obra/i.test(pr.tipo||'')).sort((a,b)=>_normS(a.nombre).localeCompare(_normS(b.nombre),'es'));
+}
+const MESES_C=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const PRECIO_DIAS=60;
+function prodUsoCambio(){const w=document.getElementById('p-temp-wrap');if(w)w.style.display=document.getElementById('p-uso').value==='temp'?'':'none';}
+function prodPrecioAlerta(pr,now){
+  if(!pr.uso||pr.uso==='pausa'||!(parseFloat(pr.precio)>0)||!pr.precioFecha)return null;
+  const hoy=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const dias=diasEntreFechas(pr.precioFecha,hoy);if(dias===null||dias<=PRECIO_DIAS)return null;
+  if(pr.uso==='temp'){
+    const d=pr.mesDesde,h=pr.mesHasta;if(!d||!h)return null;
+    const m=now.getMonth()+1,en=d<=h?(m>=d&&m<=h):(m>=d||m<=h);
+    let ini=new Date(now.getFullYear(),d-1,1);if(ini<now)ini=new Date(now.getFullYear()+1,d-1,1);
+    if(!en&&(ini-now)/864e5>30)return null;
+  }
+  return dias;
+}
+function preciosParaActualizar(){
+  const now=new Date();const out=[];
+  (DB.productos||[]).forEach(pr=>{const d=prodPrecioAlerta(pr,now);if(d!==null)out.push({k:'pprec',o:pr,dias:d});});
+  out.sort((a,b)=>b.dias-a.dias);
+  const sin=(DB.productos||[]).filter(pr=>!pr.uso).length;
+  if(sin)out.unshift({k:'pusoinfo',o:{},n:sin});
+  return out;
+}
+function prodPrecioGuardar(id){
+  const pr=DB.productos.find(x=>x.id===id);const v=parseFloat(document.getElementById('pp-'+id)?.value);
+  if(!pr||!(v>0)){mostrarSnackbar('Poné un precio mayor a cero','amber');return;}
+  pr.precio=v;pr.precioFecha=hoyLocal();save();renderRevisar();mostrarSnackbar('✅ Precio actualizado: '+pr.nombre,'green');
+}
+function prodPrecioAlDia(id){const pr=DB.productos.find(x=>x.id===id);if(!pr)return;pr.precioFecha=hoyLocal();save();renderRevisar();}
+// Meses del año en que se usó cada producto (según las aplicaciones cargadas)
+function prodMesesUso(pid){
+  const ms=new Set();
+  (DB.actividades||[]).forEach(a=>{if(a.borrado||!(a.productos||[]).some(p=>p.productoId===pid))return;const f=a.fechaRealizacion||a.fecha;if(f)ms.add(parseInt(f.slice(5,7)));});
+  return ms;
+}
+function prodUsoSugerido(pid){
+  const ms=prodMesesUso(pid);if(!ms.size)return{uso:'pausa'};
+  if(ms.size>=8)return{uso:'anio'};
+  let best=null;
+  for(let s=1;s<=12;s++){if(!ms.has(s))continue;let len=0,cubre=0;for(let k=0;k<12;k++){const m=((s-1+k)%12)+1;len=k+1;if(ms.has(m))cubre++;if(cubre===ms.size)break;}if(cubre===ms.size&&(!best||len<best.len))best={s,len,e:((s-1+len-1)%12)+1};}
+  return best?{uso:'temp',d:best.s,h:best.e}:{uso:'anio'};
+}
+function prodTempAbrir(){
+  const ps=(DB.productos||[]).slice().sort((a,b)=>(a.tipo||'').localeCompare(b.tipo||'')||_normS(a.nombre).localeCompare(_normS(b.nombre),'es'));
+  const mo=v=>MESES_C.map((m,i)=>`<option value="${i+1}"${v===i+1?' selected':''}>${m}</option>`).join('');
+  document.getElementById('pu-body').innerHTML='<table class="cstbl" style="font-size:12px"><thead><tr><th>Producto</th><th>Uso</th><th>Temporada</th></tr></thead><tbody>'+ps.map(pr=>`<tr data-id="${pr.id}"><td><strong>${hEsc(pr.nombre)}</strong><div class="muted" style="font-size:10px">${hEsc(pr.tipo||'')}</div></td><td><select class="fi pu-uso" onchange="this.closest('tr').querySelector('.pu-t').style.display=this.value==='temp'?'':'none'" style="padding:4px"><option value="">Sin definir</option><option value="anio"${pr.uso==='anio'?' selected':''}>Todo el año</option><option value="temp"${pr.uso==='temp'?' selected':''}>Por temporada</option><option value="pausa"${pr.uso==='pausa'?' selected':''}>Pausado</option></select></td><td><span class="pu-t" style="display:${pr.uso==='temp'?'':'none'};white-space:nowrap"><select class="fi pu-d" style="padding:4px;width:62px">${mo(pr.mesDesde||10)}</select> a <select class="fi pu-h" style="padding:4px;width:62px">${mo(pr.mesHasta||1)}</select></span></td></tr>`).join('')+'</tbody></table>';
+  openModal('modal-prod-uso');
+}
+function prodUsoSugerirTodo(){
+  let n=0;
+  document.querySelectorAll('#pu-body tr[data-id]').forEach(tr=>{
+    const u=tr.querySelector('.pu-uso');if(u.value)return;
+    const sg=prodUsoSugerido(tr.dataset.id);u.value=sg.uso;
+    if(sg.uso==='temp'){tr.querySelector('.pu-d').value=sg.d;tr.querySelector('.pu-h').value=sg.h;}
+    tr.querySelector('.pu-t').style.display=sg.uso==='temp'?'':'none';n++;
+  });
+  mostrarSnackbar(n?'✨ Sugerí '+n+' según tus aplicaciones. Revisalas y tocá Guardar. (Los que nunca usaste quedan "Pausado".)':'No hay productos sin definir','blue');
+}
+function prodUsoGuardar(){
+  document.querySelectorAll('#pu-body tr[data-id]').forEach(tr=>{
+    const pr=DB.productos.find(x=>x.id===tr.dataset.id);if(!pr)return;
+    const u=tr.querySelector('.pu-uso').value;
+    if(!u){delete pr.uso;delete pr.mesDesde;delete pr.mesHasta;return;}
+    pr.uso=u;
+    if(u==='temp'){pr.mesDesde=parseInt(tr.querySelector('.pu-d').value);pr.mesHasta=parseInt(tr.querySelector('.pu-h').value);}else{delete pr.mesDesde;delete pr.mesHasta;}
+  });
+  save();closeModal('modal-prod-uso');
+  try{renderProductos();}catch(e){}
+  if(document.getElementById('page-revisar')?.classList.contains('active'))renderRevisar();
+  mostrarSnackbar('✅ Guardado','green');
+}
 function revisarSecciones(){
   const acts=(DB.actividades||[]).filter(a=>!a.borrado&&estadoDe(a)==='Pendiente');
   const progs=(DB.relevamientos||[]).filter(r=>!r.borrado&&r.estado!=='Borrador'&&!r.fecha);
@@ -3173,6 +3281,9 @@ function revisarSecciones(){
     {t:'🌱 Lotes sin cultivo cargado',d:'Campaña activa. Elegí el cultivo acá mismo, o "Sin cultivo (a propósito)" para sacarlo de la lista.',items:(()=>{const camp=getCampanaActiva();if(!camp)return[];return(DB.lotes||[]).filter(l=>!cultivosRolDeLote(l.id,camp).length&&!(DB.loteSinCultivo||{})[l.id+'||'+camp]).sort((a,b)=>(a.clienteId||'').localeCompare(b.clienteId||'')||naturalCmp(a.nombre,b.nombre)).map(o=>({k:'lcult',o,camp}));})()},
     {t:'🔍 Lotes sin relevar hace más de 60 días',d:'Lotes con cultivo en la campaña activa que no se relevaron en los últimos 60 días (o nunca). Si no vas a ir por un tiempo, 💤 posterguelo y no te molesta hasta esa fecha.'+(()=>{const n=(DB.lotes||[]).filter(l=>l.relevPausaHasta&&l.relevPausaHasta>=hoyLocal()).length;return n?' <strong>('+n+' lote'+(n>1?'s':'')+' postergado'+(n>1?'s':'')+')</strong>':'';})(),items:(()=>{const camp=getCampanaActiva();if(!camp)return[];return(DB.lotes||[]).filter(l=>cultivosRolDeLote(l.id,camp).length&&!esBarbecho(getCultivoDeLote(l.id,camp))&&!(l.relevPausaHasta&&l.relevPausaHasta>=hoyLocal())).map(l=>({l,d:diasSinRelevarDeLote(l.id)})).filter(x=>x.d===null||x.d>60).sort((a,b)=>(b.d===null?1e9:b.d)-(a.d===null?1e9:a.d)).map(x=>({k:'lrel',o:x.l,camp,dias:x.d}));})()},
     {t:'🧪 Aplicaciones realizadas sin productos',d:'Figuran como realizadas pero no tienen ningún producto cargado.',items:(DB.actividades||[]).filter(a=>!a.borrado&&a.tipo==='Aplicación'&&estadoDe(a)==='Realizada'&&!(a.productos||[]).length).map(o=>({k:'act',o}))},
+    {t:'🧭 Ciclo del cultivo con algo que no cierra',d:'Lotes con siembra realizada que no tienen ninguna aplicación ni laboreo antes de sembrar, o que ya tienen cosecha pero ninguna aplicación después de la siembra. Si está bien así, tocá ✔ Está bien así.',items:cicloAlertas()},
+    {t:'📈 Precios para actualizar',d:'Precio con más de '+PRECIO_DIAS+' días sin actualizar, de productos que usás todo el año o que entran en temporada (o faltan 30 días para que arranque). Cambiá el precio o tocá ✔ Al día si sigue igual. Pausados y fuera de temporada no avisan.',items:preciosParaActualizar()},
+    {t:'💲 Productos usados esta campaña sin precio',d:'Están cargados en actividades de la campaña activa pero en el catálogo no tienen precio (o está en cero): los costos por lote salen incompletos. Cargales el precio.',items:productosUsadosSinPrecio().map(o=>({k:'prod',o,falta:['precio']}))},
     {t:'🧴 Productos incompletos',d:'Les falta unidad, forma de formulación (define el orden de carga) o precio. A los servicios / mano de obra no se les pide formulación ni unidad. Podés eliminar desde acá las que no uses.',items:(DB.productos||[]).map(pr=>{const f=[];const serv=/servicio|mano de obra/i.test(pr.tipo||'');if(!pr.unidad&&!serv)f.push('unidad');if(!pr.form&&!serv)f.push('formulación');if(!pr.precio)f.push('precio');return f.length?{k:'prod',o:pr,falta:f}:null;}).filter(Boolean).sort((a,b)=>_normS(a.o.nombre).localeCompare(_normS(b.o.nombre),'es'))},
     {t:'📐 Lotes sin superficie',d:'Sin hectáreas los totales de las órdenes y los reportes salen mal.',items:(DB.lotes||[]).filter(l=>!(parseFloat(l.ha)>0)).sort((a,b)=>(a.clienteId||'').localeCompare(b.clienteId||'')||naturalCmp(a.nombre,b.nombre)).map(o=>({k:'lote',o}))},
     {t:'🧑‍🌾 Aplicaciones realizadas sin responsable',d:'Para saber quién aplicó.',items:(DB.actividades||[]).filter(a=>!a.borrado&&a.tipo==='Aplicación'&&estadoDe(a)==='Realizada'&&!a.responsable).map(o=>({k:'act',o,extra:(o.fechaRealizacion?'realizada el '+o.fechaRealizacion:'')+_cultAct(o)}))},
@@ -3192,7 +3303,7 @@ function renderRevisar(){
   if(clis&&clis.options.length<2){clis.innerHTML='<option value="">Todos los clientes</option>'+(DB.clientes||[]).slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre)).map(c=>`<option value="${hEsc(c.id)}">${hEsc(c.nombre)}</option>`).join('');}
   box.innerHTML=sec.map((x,si)=>{
     const n=x.items.length;
-    const selTodo=n&&x.items.some(it=>!['lote','lcult','lrel','prod','mal','rap','vid','pend'].includes(it.k))?`<label style="display:flex;gap:6px;align-items:center;padding:6px 10px;font-size:12px;border-top:1px solid var(--border);cursor:pointer"><input type="checkbox" ${x.items.filter(it=>!['lote','lcult','lrel','prod','mal','rap','vid','pend'].includes(it.k)).every(it=>_revSel.has(_revKey(it)))?'checked':''} onchange="revSelSec(${si},this.checked)"> Seleccionar todo (${x.items.filter(it=>!['lote','lcult','lrel','prod','mal','rap','vid','pend'].includes(it.k)).length})</label>`:'';
+    const selTodo=n&&x.items.some(it=>!['lote','lcult','lrel','prod','mal','rap','vid','pend','ciclo','pprec','pusoinfo'].includes(it.k))?`<label style="display:flex;gap:6px;align-items:center;padding:6px 10px;font-size:12px;border-top:1px solid var(--border);cursor:pointer"><input type="checkbox" ${x.items.filter(it=>!['lote','lcult','lrel','prod','mal','rap','vid','pend','ciclo','pprec','pusoinfo'].includes(it.k)).every(it=>_revSel.has(_revKey(it)))?'checked':''} onchange="revSelSec(${si},this.checked)"> Seleccionar todo (${x.items.filter(it=>!['lote','lcult','lrel','prod','mal','rap','vid','pend','ciclo','pprec','pusoinfo'].includes(it.k)).length})</label>`:'';
     const cb=it=>`<input type="checkbox" style="margin-right:8px" ${_revSel.has(_revKey(it))?'checked':''} onclick="event.stopPropagation()" onchange="revSel('${_revKey(it).replace(/'/g,"\\'")}',this.checked)">`;
     const filas=x.items.map(it=>{
       if(it.k==='falta'){const f=it.o;const fl=f.plazo?`debía estar antes del ${f.plazo.slice(8,10)}/${f.plazo.slice(5,7)}`:'';return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span>${cb(it)}<strong>${hEsc(f.txt)}</strong> · ${_dondeHTML(f.lote,true)} · ${hEsc(f.cultivo)}<br><span class="muted" style="font-size:11px">${fl}</span></span><span style="display:flex;gap:6px"><button class="btn bp bxs" onclick="obligCargar(${it.i})">+ Cargar</button><button class="btn bs bxs" onclick="obligNoHizo(${it.i})">No se hizo</button></span></div>`;}
@@ -3201,6 +3312,9 @@ function renderRevisar(){
       if(it.k==='lcult'){const l=it.o;const opts=(DB.cultivos||[]).filter(c=>!/^barbecho$/i.test(c)).map(c=>`<option value="${hEsc(c)}">${hEsc(c)}</option>`).join('');return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>Lote</strong> · ${_dondeHTML(l,true)}${l.ha?' · '+l.ha+' ha':''}</span><select class="fi" style="max-width:200px;min-height:32px" onchange="revSetCultivo('${l.id}','${hEsc(it.camp)}',this.value)"><option value="">Elegir cultivo...</option>${opts}<option value="__sin__">Sin cultivo (a propósito)</option></select></div>`;}
       if(it.k==='rap'){const r=it.o;const ad=r.adjuntos||[];const fotos=ad.filter(a=>a.tipo==='foto'),auds=ad.filter(a=>a.tipo==='audio'),vids=ad.filter(a=>a.tipo==='vpend'||a.tipo==='link');const prob=!!r.problema;return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px;${prob?'background:var(--red-bg);border-left:4px solid var(--red)':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><span>${prob?'<strong style="color:var(--red)">⚠️ PROBLEMA DETECTADO</strong><br>':''}<strong>📱 ${hEsc(r.corto||'Relevamiento')}</strong> · ${_dondeHTML(r,false)}<br><span class="muted" style="font-size:11px">${r.fecha?r.fecha.slice(8,10)+'/'+r.fecha.slice(5,7):''}${r.cultivo?' · 🌾 '+hEsc(r.cultivo):''}${r.rapidoEnCurso?' · ⏳ quedó sin terminar de cargar':''}</span>${r.obs?'<br><span style="font-size:11px">💬 '+hEsc(r.obs)+'</span>':''}${(r.pendientesVistos||[]).map(v=>'<br><span style="font-size:11px">✔ Visto: '+hEsc(v.texto)+(v.resultado?' → '+hEsc(v.resultado):'')+'</span>'+(v.audioId?' <span id="adj-au-'+v.audioId+'"><button type="button" class="btn bs bxs" onclick="event.stopPropagation();adjEscuchar(\''+v.audioId+'\')">▶ '+_fmtSeg(v.audioDur)+'</button></span>':'')).join('')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${prob?`<button class="btn bp bxs" onclick="event.stopPropagation();rapSeguimiento('${r.id}')">➕ Crear seguimiento</button>`:''}<button class="btn bs bxs" onclick="event.stopPropagation();openModalRelev('${r.id}')">✏️ Completar</button><button class="btn ${prob?'bs':'bp'} bxs" onclick="event.stopPropagation();rapListo('${r.id}')" title="Lo vi y está todo bien: queda como relevamiento hecho">✔ Aceptar</button></span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">${fotos.map(a=>`<img data-rvth="${a.id}" onclick="event.stopPropagation();adjVer('${a.id}')" alt="foto" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:zoom-in;background:var(--bg2)">`).join('')}${auds.map(a=>`<span style="display:inline-flex;gap:3px;align-items:center"><span id="adj-au-${a.id}"><button type="button" class="btn bs bxs" onclick="event.stopPropagation();adjEscuchar('${a.id}')">▶ ${_fmtSeg(a.dur)}</button></span><button type="button" class="btn bs bxs" title="Abrir en otra pestaña (para descargar)" onclick="event.stopPropagation();adjAudioAbrir('${a.id}')">↗</button></span>`).join('')}${vids.map(a=>`<span class="muted" style="font-size:11px">🎬 ${hEsc(a.ref||a.nombre||'video')}</span>`).join('')}${(!fotos.length&&!auds.length&&!vids.length)?'<span class="muted">sin adjuntos</span>':''}</div></div>`;}
       if(it.k==='pend'){return pendFilaRevisar(it.o);}
+      if(it.k==='pusoinfo'){return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;background:var(--accent-bg)"><span>📅 Hay <strong>${it.n}</strong> producto(s) sin definir si los usás todo el año, por temporada o pausados (sin eso no puedo avisarte de sus precios).</span><button type="button" class="btn bp bxs" onclick="prodTempAbrir()">Configurarlos</button></div>`;}
+      if(it.k==='pprec'){const pr=it.o;return `<div style="padding:7px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><strong>${hEsc(pr.nombre)}</strong> <span class="muted">${hEsc(pr.tipo||'')}</span><br><span class="muted" style="font-size:11px">actualizado hace ${it.dias} días${pr.uso==='temp'?' · temporada '+MESES_C[(pr.mesDesde||1)-1]+'–'+MESES_C[(pr.mesHasta||1)-1]:''}</span></span><span style="display:flex;gap:6px;align-items:center">USD <input type="number" step="0.01" id="pp-${pr.id}" value="${pr.precio}" class="fi" style="width:80px;padding:4px"><button type="button" class="btn bp bxs" onclick="prodPrecioGuardar('${pr.id}')">Guardar precio</button><button type="button" class="btn bs bxs" onclick="prodPrecioAlDia('${pr.id}')">✔ Al día</button></span></div>`;}
+      if(it.k==='ciclo'){const l=it.o;return `<div style="padding:7px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><strong>Lote</strong> · ${_dondeHTML(l,true)} · ${hEsc(getCultivoDeLote(l.id,getCampanaActiva()))}<br><span class="muted" style="font-size:11px">${hEsc(it.txt)}</span></span><span style="display:flex;gap:6px"><button type="button" class="btn bs bxs" onclick="navTo('lote',{loteId:'${l.id}',cliId:'${l.clienteId}',campoId:'${l.campoId}'})">Ver lote</button><button type="button" class="btn bs bxs" onclick="cicloOk('${l.id}','${it.tipo}')">✔ Está bien así</button></span></div>`;}
       if(it.k==='vid'){const r=it.o;const vs=(r.adjuntos||[]).filter(a=>a.tipo==='vpend'&&!a.resuelto);return `<div style="padding:7px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><strong>${hEsc(r.corto||'Relevamiento')}</strong> · ${_dondeHTML(r,false)}<br>${vs.map(a=>`<span class="muted" style="font-size:11px">🎬 ${hEsc(a.ref||'video sin enlace')}</span>`).join('<br>')}</span><span style="display:flex;gap:6px"><button class="btn bs bxs" onclick="event.stopPropagation();openModalRelev('${r.id}')" title="Abrir para pegar el enlace">🔗 Pegar enlace</button><button class="btn bp bxs" onclick="event.stopPropagation();vidListo('${r.id}')" title="No voy a cargar el enlace: sacarlo de la lista">✔ Listo</button></span></div>`;}
       if(it.k==='lrel'){const l=it.o;return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>Lote</strong> · ${_dondeHTML(l,true)} · ${hEsc(getCultivoDeLote(l.id,it.camp))}<br><span class="muted" style="font-size:11px">${it.dias===null?'Nunca se relevó':'Último relevamiento hace '+it.dias+' días'}</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn bp bxs" onclick="revProgramarRelev('${l.id}','${hEsc(it.camp)}')">+ Programar relevamiento</button><button class="btn bs bxs" onclick="revPausarLote('${l.id}',30)" title="No voy a ir en el próximo mes: no avisar por 30 días">💤 30 días</button><button class="btn bs bxs" onclick="revPausarLote('${l.id}',60)" title="No avisar por 60 días">💤 60</button><input type="date" title="No avisar hasta esta fecha" onchange="revPausarLoteFecha('${l.id}',this.value)" style="font-size:11px;padding:2px 3px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text);width:112px"></span></div>`;}
       const o=it.o;const tipo=it.k==='rel'?'Relevamiento':it.k==='lote'?'Lote':(o.tipo||'Actividad');
@@ -5271,8 +5385,9 @@ function _mergeNube(cloud,cloudTs){
 // Lo que se corre cada vez que entran datos de la nube (reparaciones y completar defaults)
 function _postPull(){
   const def=ddb();
-  ['campanas','cultivos','malezas','ots','actividades','campos','lotes','mejoras','hitos','pendientes','costosExtra'].forEach(k=>{if(!Array.isArray(DB[k]))DB[k]=def[k]||[];});
+  ['campanas','cultivos','malezas','ots','actividades','campos','lotes','mejoras','hitos','pendientes','costosExtra','costosExcluir'].forEach(k=>{if(!Array.isArray(DB[k]))DB[k]=def[k]||[];});
   if(!Array.isArray(DB.hitoTipos)||!DB.hitoTipos.length)DB.hitoTipos=hitoTiposBase();
+  (DB.productos||[]).forEach(p=>{if(parseFloat(p.precio)>0&&!p.precioFecha)p.precioFecha=hoyLocal();});
   repararLoteHa();
   migrarAplicadosAActividades();
   purgarPapelera();
@@ -6492,6 +6607,19 @@ const COSTO_TARIFAS=['Aplicación','Siembra','Cosecha','Laboreo mecánico','Fert
 function costosCfg(){if(!DB.costosCfg||typeof DB.costosCfg!=='object')DB.costosCfg={};const c=DB.costosCfg;if(!c.tarifas)c.tarifas={};if(!c.semilla)c.semilla={};if(!c.fertSiembra)c.fertSiembra={};return c;}
 function _costoClase(tipo){const t=_normS(tipo||'');if(/servicio|mano de obra/.test(t))return'Labor';if(/herbicida/.test(t))return'Herbicidas';if(/fungicida/.test(t))return'Fungicidas';if(/insecticida/.test(t))return'Insecticidas';if(/fertiliz/.test(t))return'Fertilizantes';if(/curasemilla/.test(t))return'Curasemilla';return'Otros insumos';}
 function _sumaDias(f,n){const d=new Date(f+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
+// Fertilización: el producto va como texto ("Urea 46%") y la dosis también ("100 kg/ha").
+// Se busca en el catálogo de Productos por nombre y se usa su precio.
+function fertCosto(txt,dosisTxt){
+  const t=_normS(txt||'').trim();if(!t)return{usd:0,motivo:'sin producto'};
+  let best=null;
+  (DB.productos||[]).forEach(pr=>{const n=_normS(pr.nombre||'').trim();if(!n)return;const w=t.split(/[^a-z0-9]+/)[0];if(t.includes(n)||n.includes(t)||(w.length>=3&&n.split(/[^a-z0-9]+/)[0]===w)){if(!best||n.length>_normS(best.nombre).length)best=pr;}});
+  if(!best)return{usd:0,motivo:'no está en el catálogo de Productos (cargalo ahí como fertilizante, con su precio)'};
+  const precio=parseFloat(best.precio)||0;if(!precio)return{usd:0,motivo:best.nombre+' no tiene precio en el catálogo'};
+  const dt=String(dosisTxt||'').toLowerCase().replace(',','.');const n=parseFloat(dt);
+  if(!(n>0))return{usd:0,motivo:'falta la dosis (ej: 100 kg/ha)'};
+  const kg=/\btn\b|\bt\/ha/.test(dt)?n*1000:(/\bg\b|g\/ha/.test(dt)&&!/kg/.test(dt)?n/1000:n);
+  return{usd:precio*kg*convUnidad(best.unidad||'kg/ha').f,nombre:best.nombre+' ('+kg+' kg/ha)'};
+}
 function costosLote(loteId,camp,incProg){
   const lote=DB.lotes.find(x=>x.id===loteId);const cfg=costosCfg();
   const ha=parseFloat(lote&&lote.ha)||0;
@@ -6533,7 +6661,11 @@ function costosLote(loteId,camp,incProg){
     }else{
       const t=tar(a.tipo);
       if(t)add(etapa,'Labor',a.tipo+(a.tipo==='Cosecha'?'':' (labor)'),t,meta);else inc.add('Falta la tarifa de '+a.tipo+' (⚙️ Tarifas)');
-      if(a.tipo==='Fertilización'&&a.datos&&a.datos.fprod&&!ex.some(e=>/fertil/i.test(e.concepto||'')||e.clave==='fertSiembra'))inc.add('Fertilización "'+a.datos.fprod+'": falta el costo del producto (＋ costo manual)');
+      if(a.tipo==='Fertilización'&&a.datos&&a.datos.fprod){
+        const fc=fertCosto(a.datos.fprod,a.datos.fdosis);
+        if(fc.usd>0)add(etapa,'Fertilizantes',fc.nombre,fc.usd,meta);
+        else if(!ex.some(e=>/fertil/i.test(e.concepto||'')||e.clave==='fertSiembra'))inc.add('Fertilización "'+a.datos.fprod+'": '+fc.motivo);
+      }
     }
   });
   if(haySiembra){
@@ -6542,15 +6674,17 @@ function costosLote(loteId,camp,incProg){
     if(!ex.some(e=>e.clave==='fertSiembra')){const v=parseFloat(cfg.fertSiembra[cultivo])||0;if(v)add('Siembra','Fertilizantes','Fertilizante de siembra ('+cultivo+')',v,{});}
   }
   ex.forEach(e=>add(e.etapa||'Cultivo',e.clave==='semilla'?'Semilla':e.clave==='fertSiembra'?'Fertilizantes':'Otros insumos',e.concepto||'Costo manual',parseFloat(e.usdHa)||0,{extraId:e.id}));
-  const sub=lines.reduce((a,l)=>a+l.usdHa,0);
+  const exc=new Set((DB.costosExcluir||[]).filter(e=>!e.borrado&&e.loteId===loteId&&e.campaña===camp).map(e=>e.key));
+  lines.forEach(l=>{l.key=(l.actId?'a:'+l.actId+'|':'')+l.etapa+'|'+l.clase+'|'+l.concepto;l.excl=exc.has(l.key);});
+  const sub=lines.reduce((a,l)=>a+(l.excl?0:l.usdHa),0);
   const sp=parseFloat(cfg.seguroPct)||0,gh=parseFloat(cfg.generalHa)||0;
-  if(sp>0&&sub>0)add('Generales','Seguro','Seguro ('+sp+'% s/ costos)',sub*sp/100,{});
-  if(gh>0)add('Generales','Otros','Gastos generales',gh,{});
-  const porEtapa={};COSTO_ETAPAS.forEach(e=>porEtapa[e]=0);lines.forEach(l=>{porEtapa[l.etapa]=(porEtapa[l.etapa]||0)+l.usdHa;});
-  const total=lines.reduce((a,l)=>a+l.usdHa,0);
+  if(sp>0&&sub>0){const sg={key:'g|seguro'};sg.excl=exc.has(sg.key);add('Generales','Seguro','Seguro ('+sp+'% s/ costos)',sub*sp/100,sg);}
+  if(gh>0){add('Generales','Otros','Gastos generales',gh,{key:'g|otros',excl:exc.has('g|otros')});}
+  const porEtapa={};COSTO_ETAPAS.forEach(e=>porEtapa[e]=0);lines.forEach(l=>{if(!l.excl)porEtapa[l.etapa]=(porEtapa[l.etapa]||0)+l.usdHa;});
+  const total=lines.reduce((a,l)=>a+(l.excl?0:l.usdHa),0);
   return{loteId,lote,ha,cultivo,lines,inc:[...inc],porEtapa,total,sie,camp};
 }
-let _csDetLote=null;
+let _csDetLote=null,_csDetRes=null;
 function renderCostosPage(){
   const box=document.getElementById('cs-body');if(!box)return;
   const sc=document.getElementById('cs-camp');
@@ -6565,8 +6699,9 @@ function renderCostosPage(){
   if(qq)ls=ls.filter(l=>_normS(l.nombre+' '+nc(l.campoId)+' '+nk(l.clienteId)).includes(qq));
   if(!ls.length){box.innerHTML='<div class="muted" style="padding:20px;text-align:center">No hay lotes con cultivo cargado en esa campaña y filtro.</div>';return;}
   const rows=ls.map(l=>costosLote(l.id,camp,inc));
+  const nSP=productosUsadosSinPrecio().length;
   const fmt=v=>v?v.toFixed(0):'—';
-  const fila=r=>`<tr onclick="costosDetalle('${r.loteId}')" style="cursor:pointer"><td><strong>${hEsc(r.lote.nombre)}</strong><div class="muted" style="font-size:11px">${hEsc(nk(r.lote.clienteId))} › ${hEsc(nc(r.lote.campoId))}</div></td><td>${hEsc(r.cultivo)}</td><td class="mono">${r.ha||'—'}</td>${COSTO_ETAPAS.map(e=>`<td class="mono">${fmt(r.porEtapa[e])}</td>`).join('')}<td class="mono" style="font-weight:700">${r.total?r.total.toFixed(0):'—'}</td><td class="mono">${r.total&&r.ha?Math.round(r.total*r.ha).toLocaleString('es-AR'):'—'}</td><td>${r.inc.length?'<span title="'+hEsc(r.inc.join(' · '))+'">⚠️ '+r.inc.length+'</span>':'✓'}</td></tr>`;
+  const fila=r=>`<tr onclick="costosDetalle('${r.loteId}')" style="cursor:pointer"><td><input type="checkbox" class="cs-sel" value="${r.loteId}" onclick="event.stopPropagation()" style="margin-right:6px"><strong>${hEsc(r.lote.nombre)}</strong><div class="muted" style="font-size:11px">${hEsc(nk(r.lote.clienteId))} › ${hEsc(nc(r.lote.campoId))}</div></td><td>${hEsc(r.cultivo)}</td><td class="mono">${r.ha||'—'}</td>${COSTO_ETAPAS.map(e=>`<td class="mono">${fmt(r.porEtapa[e])}</td>`).join('')}<td class="mono" style="font-weight:700">${r.total?r.total.toFixed(0):'—'}</td><td class="mono">${r.total&&r.ha?Math.round(r.total*r.ha).toLocaleString('es-AR'):'—'}</td><td>${r.inc.length?'<span title="'+hEsc(r.inc.join(' · '))+'">⚠️ '+r.inc.length+'</span>':'✓'}</td></tr>`;
   const grupos={};rows.forEach(r=>{(grupos[r.lote.campoId]=grupos[r.lote.campoId]||[]).push(r);});
   let ks=Object.keys(grupos);
   const pond=g=>{const h=g.reduce((a,r)=>a+(r.total?r.ha:0),0);return h?g.reduce((a,r)=>a+(r.total?r.total*r.ha:0),0)/h:0;};
@@ -6580,11 +6715,11 @@ function renderCostosPage(){
     body+=`<tr style="background:var(--bg2)"><td colspan="3"><strong>${hEsc(nk(g[0].lote.clienteId))} › ${hEsc(nc(k))}</strong></td><td colspan="5" class="muted" style="font-size:11px">promedio ponderado por ha</td><td class="mono" style="font-weight:700">${pond(g)?pond(g).toFixed(0):'—'}</td><td class="mono">${usd?Math.round(usd).toLocaleString('es-AR'):'—'}</td><td></td></tr>`+g.map(fila).join('');
   });
   const H=rows.reduce((a,r)=>a+(r.total?r.ha:0),0),U=rows.reduce((a,r)=>a+(r.total?r.total*r.ha:0),0);
-  box.innerHTML=`<div class="muted" style="font-size:12px;margin-bottom:6px">USD por hectárea, según lo cargado en la campaña ${hEsc(camp)}${inc?' (incluye programadas, estimado)':' (solo actividades realizadas)'}. Tocá un lote para ver la cascada. ⚠️ = hay datos que faltan.</div><div class="card" style="overflow:auto"><table class="cstbl" style="width:100%;font-size:12px"><thead><tr><th>Lote</th><th>Cultivo</th><th>Ha</th>${COSTO_ETAPAS.map(e=>`<th>${e}</th>`).join('')}<th>Total USD/ha</th><th>Total USD lote</th><th></th></tr></thead><tbody>${body}<tr style="font-weight:700"><td colspan="3">Total (${rows.length} lotes)</td><td colspan="5"></td><td class="mono">${H?(U/H).toFixed(0):'—'}</td><td class="mono">${Math.round(U).toLocaleString('es-AR')}</td><td></td></tr></tbody></table></div>`;
+  box.innerHTML=(nSP?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--r);padding:8px 10px;font-size:12px;margin-bottom:8px">⚠️ Hay <strong>${nSP} producto(s) usados en esta campaña sin precio</strong>: los costos salen incompletos. Están listados en “Para revisar → 💲 Productos usados esta campaña sin precio”.</div>`:'')+`<div class="muted" style="font-size:12px;margin-bottom:6px">USD por hectárea, según lo cargado en la campaña ${hEsc(camp)}${inc?' (incluye programadas, estimado)':' (solo actividades realizadas)'}. Tocá un lote para ver la cascada. ⚠️ = hay datos que faltan.</div><div class="card" style="overflow:auto"><table class="cstbl" style="width:100%;font-size:12px"><thead><tr><th>Lote</th><th>Cultivo</th><th>Ha</th>${COSTO_ETAPAS.map(e=>`<th>${e}</th>`).join('')}<th>Total USD/ha</th><th>Total USD lote</th><th></th></tr></thead><tbody>${body}<tr style="font-weight:700"><td colspan="3">Total (${rows.length} lotes)</td><td colspan="5"></td><td class="mono">${H?(U/H).toFixed(0):'—'}</td><td class="mono">${Math.round(U).toLocaleString('es-AR')}</td><td></td></tr></tbody></table></div>`;
 }
 function costosCascadaSVG(r){
   const grp={};const orden=[];
-  COSTO_ETAPAS.forEach(e=>{r.lines.filter(l=>l.etapa===e&&l.usdHa>0).forEach(l=>{const k=e+'|'+l.clase;if(!grp[k]){grp[k]={e,c:l.clase,v:0};orden.push(k);}grp[k].v+=l.usdHa;});});
+  COSTO_ETAPAS.forEach(e=>{r.lines.filter(l=>l.etapa===e&&l.usdHa>0&&!l.excl).forEach(l=>{const k=e+'|'+l.clase;if(!grp[k]){grp[k]={e,c:l.clase,v:0};orden.push(k);}grp[k].v+=l.usdHa;});});
   const steps=orden.map(k=>grp[k]);
   if(!steps.length)return'<div class="muted" style="padding:14px;text-align:center">Todavía no hay costos con precio para mostrar.</div>';
   const W=760,H=330,L=50,T=22,B=96,R=70;const n=steps.length,tot=r.total,pw=(W-L-R)/n,bw=pw*0.7;
@@ -6604,13 +6739,32 @@ function costosCascadaSVG(r){
 function costosDetalle(loteId){
   _csDetLote=loteId;
   const camp=document.getElementById('cs-camp').value,inc=document.getElementById('cs-prog').checked;
-  const r=costosLote(loteId,camp,inc);
+  const r=costosLote(loteId,camp,inc);_csDetRes=r;
   const nk=DB.clientes.find(c=>c.id===r.lote.clienteId)?.nombre||'?',nc=DB.campos.find(c=>c.id===r.lote.campoId)?.nombre||'?';
   document.getElementById('csd-tit').textContent='💵 '+r.lote.nombre+' · '+nk+' › '+nc;
-  const porE=COSTO_ETAPAS.map(e=>{const ls=r.lines.filter(l=>l.etapa===e);if(!ls.length)return'';return `<tr style="background:var(--bg2)"><td colspan="3"><strong>${e}</strong></td><td class="mono" style="text-align:right"><strong>${r.porEtapa[e].toFixed(1)}</strong></td></tr>`+ls.map(l=>`<tr><td>${l.est?'<span title="programada, estimado">~</span> ':''}${hEsc(l.concepto)}${l.fecha?` <span class="muted" style="font-size:10px">${_pendF(l.fecha)}</span>`:''}</td><td class="muted" style="font-size:11px">${hEsc(l.clase)}</td><td>${l.extraId?`<button class="btn bs bxs" onclick="costosExtraBorrar('${l.extraId}')">🗑</button>`:''}</td><td class="mono" style="text-align:right">${l.sinPrecio?'sin precio':l.usdHa.toFixed(1)}</td></tr>`).join('');}).join('');
+  const porE=COSTO_ETAPAS.map(e=>{const ls=r.lines.filter(l=>l.etapa===e);if(!ls.length)return'';return `<tr style="background:var(--bg2)"><td colspan="3"><strong>${e}</strong></td><td class="mono" style="text-align:right"><strong>${r.porEtapa[e].toFixed(1)}</strong></td></tr>`+ls.map(l=>{const i=r.lines.indexOf(l);return `<tr style="${l.excl?'opacity:.5;text-decoration:line-through':''}"><td>${l.est?'<span title="programada, estimado">~</span> ':''}${hEsc(l.concepto)}${l.fecha?` <span class="muted" style="font-size:10px">${_pendF(l.fecha)}</span>`:''}</td><td class="muted" style="font-size:11px">${hEsc(l.clase)}</td><td style="text-decoration:none;white-space:nowrap">${l.extraId?`<button class="btn bs bxs" onclick="costosExtraBorrar('${l.extraId}')" title="Borrar este costo manual">🗑</button>`:(l.excl?`<button class="btn bs bxs" onclick="costosExcluirIdx(${i})" title="Volver a incluirlo">↩ incluir</button>`:`<button class="btn bs bxs" onclick="costosExcluirIdx(${i})" title="No contar esto en este lote">✕</button>`)}</td><td class="mono" style="text-align:right">${l.sinPrecio?'sin precio':l.usdHa.toFixed(1)}</td></tr>`;}).join('');}).join('');
   document.getElementById('csd-body').innerHTML=`<div class="muted" style="font-size:12px;margin-bottom:4px">${r.ha||'?'} ha · ${hEsc(r.cultivo)} · campaña ${hEsc(camp)}${r.sie?' · siembra '+_pendF(r.sie):' · sin siembra cargada'}</div>${r.inc.length?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--r);padding:8px 10px;font-size:12px;margin:8px 0">⚠️ <strong>Falta para que el costo sea completo:</strong><br>${r.inc.map(x=>'• '+hEsc(x)).join('<br>')}</div>`:''}${costosCascadaSVG(r)}<div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0"><div><strong>Total: USD ${r.total.toFixed(0)}/ha</strong>${r.ha&&r.total?` · USD ${Math.round(r.total*r.ha).toLocaleString('es-AR')} el lote`:''}</div><button class="btn bs bxs" onclick="costosExtraAbrir()">＋ Costo manual</button></div><table class="cstbl" style="width:100%;font-size:12px"><tbody>${porE}</tbody></table>`;
   openModal('modal-costos-det');
 }
+function _costosExcluirSet(loteId,camp,key,excluir){
+  if(!Array.isArray(DB.costosExcluir))DB.costosExcluir=[];
+  const ex=DB.costosExcluir.filter(e=>!e.borrado&&e.loteId===loteId&&e.campaña===camp&&e.key===key);
+  if(excluir&&!ex.length)DB.costosExcluir.push({id:uid(),loteId,campaña:camp,key});
+  if(!excluir)ex.forEach(e=>{e.borrado=true;});
+}
+function costosExcluirIdx(i){
+  const r=_csDetRes;if(!r||!r.lines[i])return;
+  _costosExcluirSet(r.loteId,r.camp,r.lines[i].key,!r.lines[i].excl);
+  save();costosDetalle(r.loteId);renderCostosPage();
+}
+function costosSeguroSel(sin){
+  const camp=document.getElementById('cs-camp').value;
+  const ids=[...document.querySelectorAll('#cs-body .cs-sel:checked')].map(x=>x.value);
+  if(!ids.length){mostrarSnackbar('Tildá primero los lotes (casilla a la izquierda del nombre)','amber');return;}
+  ids.forEach(id=>_costosExcluirSet(id,camp,'g|seguro',sin));
+  save();renderCostosPage();mostrarSnackbar((sin?'☂️ Sin seguro en ':'☂️ Seguro incluido en ')+ids.length+' lote(s)','blue');
+}
+function costosTildarTodos(v){document.querySelectorAll('#cs-body .cs-sel').forEach(c=>{c.checked=v;});}
 function costosExtraAbrir(){
   document.getElementById('ce-etapa').value='Cultivo';document.getElementById('ce-conc').value='';document.getElementById('ce-usd').value='';document.getElementById('ce-clave').value='';
   openModal('modal-costo-extra');
@@ -6621,6 +6775,7 @@ function costosExtraGuardar(){
   if(!(usd>=0)||isNaN(usd)){mostrarSnackbar('Poné el costo en USD por hectárea','amber');return;}
   if(!conc&&!clave){mostrarSnackbar('Poné un concepto','amber');return;}
   if(!Array.isArray(DB.costosExtra))DB.costosExtra=[];
+  if(!Array.isArray(DB.costosExcluir))DB.costosExcluir=[];
   const camp=document.getElementById('cs-camp').value;
   let etapa=document.getElementById('ce-etapa').value;if(clave)etapa='Siembra';
   if(clave)DB.costosExtra.forEach(e=>{if(e.loteId===_csDetLote&&e.campaña===camp&&e.clave===clave)e.borrado=true;});
@@ -7533,6 +7688,7 @@ function openModalProducto(editId=null){
   document.getElementById('p-tipo').value='';document.getElementById('p-form').value='';
   document.getElementById('p-unidad').value='L/ha';
   document.getElementById('p-precio').value='';
+  document.getElementById('p-uso').value='';document.getElementById('p-mdesde').value='10';document.getElementById('p-mhasta').value='1';prodUsoCambio();document.getElementById('p-precio-fecha').textContent='';
   document.getElementById('p-precio-unit').textContent='/ unidad';
   document.getElementById('p-familia').innerHTML='<option value="">— seleccioná tipo primero —</option>';
   document.getElementById('p-fam-desc').textContent='';
@@ -7546,6 +7702,8 @@ function openModalProducto(editId=null){
     document.getElementById('p-form').value=p.form||'';
     document.getElementById('p-tipo').value=p.tipo||'';
     document.getElementById('p-precio').value=p.precio||'';
+    document.getElementById('p-uso').value=p.uso||'';if(p.mesDesde)document.getElementById('p-mdesde').value=p.mesDesde;if(p.mesHasta)document.getElementById('p-mhasta').value=p.mesHasta;prodUsoCambio();
+    document.getElementById('p-precio-fecha').textContent=p.precio&&p.precioFecha?'Precio actualizado el '+p.precioFecha.slice(8,10)+'/'+p.precioFecha.slice(5,7)+'/'+p.precioFecha.slice(0,4):'';
     document.getElementById('p-precio-unit').textContent='/ '+(p.unidad||'unidad');
     fillFamilias();
     setTimeout(()=>{document.getElementById('p-familia').value=p.familia||'';
@@ -7566,6 +7724,12 @@ function saveProducto(){
     pa:document.getElementById('p-pa').value.trim(),
     obs:document.getElementById('p-obs').value.trim(),
     precio:parseFloat(document.getElementById('p-precio').value)||null};
+  {const old=_editProdId?DB.productos.find(p=>p.id===_editProdId):null;
+   const uso=document.getElementById('p-uso').value;
+   if(uso){obj.uso=uso;if(uso==='temp'){obj.mesDesde=parseInt(document.getElementById('p-mdesde').value)||10;obj.mesHasta=parseInt(document.getElementById('p-mhasta').value)||1;}}
+   obj.precioFecha=(old&&old.precioFecha&&(parseFloat(old.precio)||null)===obj.precio)?old.precioFecha:(obj.precio?hoyLocal():undefined);
+   if(old){const keep={...old};['uso','mesDesde','mesHasta','precioFecha'].forEach(k=>delete keep[k]);Object.assign(obj,{...keep,...obj});}
+   if(old&&obj.precioFecha===undefined)delete obj.precioFecha;}
   if(_editProdId){const i=DB.productos.findIndex(p=>p.id===_editProdId);if(i>=0)DB.productos[i]=obj;else DB.productos.push(obj);}
   else DB.productos.push(obj);
   save();closeModal('modal-producto');
@@ -11979,6 +12143,7 @@ function saveActividad(){
       if(cambio)historial.push({fecha:hoyLocal(),texto:`${fmt(antes)} → ${fmt(productosNuevos)}`});
     }
     obj.productos=productosNuevos;
+    window._aplSinPrecio=productosNuevos.filter(p=>!(p.precioUSD||parseFloat(DB.productos.find(x=>x.id===p.productoId)?.precio)>0)).map(p=>DB.productos.find(x=>x.id===p.productoId)?.nombre||'?');
     obj.diagnostico=window._aplResyncDiag?window._aplResyncDiag.diagnostico:(existente?.diagnostico||[]);
     obj.cultivoSnapshot=window._aplResyncDiag?window._aplResyncDiag.cultivo:(existente?.cultivoSnapshot||'');
     obj.historial=historial;
@@ -12011,7 +12176,9 @@ function saveActividad(){
   window._actNuevoMomento=null;
   actDesactivarMulti();
   save();closeModal('modal-actividad');
-  mostrarSnackbar(esMultiAct?`✅ Actividad "${tipo}" creada en ${creadasMulti} lotes`:'✅ Actividad guardada');
+  {const sp=(tipo==='Aplicación'&&window._aplSinPrecio)||[];window._aplSinPrecio=null;
+  if(sp.length)mostrarSnackbar('⚠️ Guardada, pero sin precio: '+sp.join(', ')+'. Cargá el precio en Productos o el costo no cuenta.','amber');
+  else mostrarSnackbar(esMultiAct?`✅ Actividad "${tipo}" creada en ${creadasMulti} lotes`:'✅ Actividad guardada');}
   if(document.getElementById('lote-detail-content')&&_actLoteCtx)renderLoteDetail(_actLoteCtx.loteId,_actLoteCtx.cliId,_actLoteCtx.campoId);
   if(document.getElementById('act-m-body'))renderActividadesMaster();
   if(document.getElementById('plan-body'))renderPlanificacion();
@@ -15602,6 +15769,7 @@ function confirmarImportacionBackup(){
   if(!Array.isArray(DB.hitoTipos)||!DB.hitoTipos.length)DB.hitoTipos=hitoTiposBase();
   if(!DB.cierreCultivo||typeof DB.cierreCultivo!=='object')DB.cierreCultivo=cierreCultivoDefault();
   if(!DB.cierreOverride||typeof DB.cierreOverride!=='object')DB.cierreOverride={};
+  (DB.productos||[]).forEach(p=>{if(parseFloat(p.precio)>0&&!p.precioFecha)p.precioFecha=hoyLocal();});
   repararLoteHa();
   migrarAplicadosAActividades();
   purgarPapelera();
