@@ -427,7 +427,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v230</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v231</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -2189,15 +2189,19 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
   <div class="modal" style="max-width:440px">
     <div class="mh"><span class="mt">📝 Anotar para ver</span><button class="mx" onclick="closeModal('modal-pend')">✕</button></div>
     <div class="mb"><div class="fg">
-      <div class="field"><label>Cliente *</label><select id="pn-cli" class="fi" onchange="pendNuevoCli()"></select></div>
-      <div class="field"><label>Campo *</label><select id="pn-campo" class="fi" onchange="pendNuevoCampo()"></select></div>
+      <div class="field" id="pn-cli-wrap"><label>Cliente *</label><select id="pn-cli" class="fi" onchange="pendNuevoCli()"></select></div>
+      <div class="field" id="pn-campo-wrap"><label>Campo *</label><select id="pn-campo" class="fi" onchange="pendNuevoCampo()"></select></div>
       <div class="field" id="pn-lote-wrap"><label>Lote</label><select id="pn-lote" class="fi"></select></div>
       <div class="field"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;font-weight:600"><input type="checkbox" id="pn-multi" onchange="pendMultiToggle()"> 📋 Crear en varios lotes a la vez</label></div>
       <div id="pn-multi-box" style="display:none;background:var(--bg2);border-radius:var(--r);padding:8px 10px;margin-bottom:8px">
-        <div class="muted" style="font-size:11px;margin-bottom:6px">Dejá cliente o campo en “— elegir —” para incluir todos. Filtrá por cultivo de la campaña activa y destildá los lotes que no quieras.</div>
-        <select id="pn-cult" class="fi" onchange="pendMultiLista()" style="margin-bottom:6px"></select>
+        <div class="muted" style="font-size:11px;margin-bottom:6px">Tildá uno o varios clientes y uno o varios cultivos (campaña activa). Sin tildar = todos. Después destildá los lotes que no quieras, o buscá un lote puntual.</div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:3px">Clientes</div>
+        <div id="pn-mclis" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;max-height:110px;overflow:auto"></div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:3px">Cultivos</div>
+        <div id="pn-mcults" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px"></div>
+        <input type="text" id="pn-mq" class="fi" placeholder="🔎 Buscar lote, campo..." oninput="pendMultiLista()" style="margin-bottom:6px" autocomplete="off">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span id="pn-multi-n" style="font-size:12px;font-weight:700"></span><span style="font-size:12px"><a href="#" onclick="pendMultiTodos(true);return false">todos</a> · <a href="#" onclick="pendMultiTodos(false);return false">ninguno</a></span></div>
-        <div id="pn-multi-list" style="max-height:200px;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:var(--r)"></div>
+        <div id="pn-multi-list" style="max-height:220px;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:var(--r)"></div>
       </div>
       <div class="field"><label>Qué hay que ver *</label><textarea id="pn-texto" class="fi" rows="3" placeholder="Ej: ver eficacia de la aplicación de glifosato"></textarea>
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button type="button" class="btn bs bxs" onclick="pendPlantilla('Contar nacimiento de plantas')">🌱 Conteo de plantas</button><button type="button" class="btn bs bxs" onclick="pendPlantilla('Buscar isoca')">🐛 Isoca</button><button type="button" class="btn bs bxs" onclick="pendPlantilla('Ver eficacia de la aplicación')">🧪 Eficacia</button><button type="button" class="btn bs bxs" onclick="pendPlantilla('Muestreo de suelo')">🪱 Suelo</button></div></div>
@@ -6641,16 +6645,22 @@ function pendMultiToggle(){
   const m=document.getElementById('pn-multi').checked;
   document.getElementById('pn-multi-box').style.display=m?'':'none';
   document.getElementById('pn-lote-wrap').style.display=m?'none':'';
+  document.getElementById('pn-cli-wrap').style.display=m?'none':'';
+  document.getElementById('pn-campo-wrap').style.display=m?'none':'';
   if(m){
-    const sc=document.getElementById('pn-cult');
-    sc.innerHTML='<option value="">Todos los cultivos</option>'+(DB.cultivos||[]).map(c=>`<option value="${hEsc(c)}">${hEsc(c)}</option>`).join('');
+    const chip=(cls,v,t)=>`<label style="display:inline-flex;gap:4px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:3px 9px;font-size:12px;cursor:pointer"><input type="checkbox" class="${cls}" value="${hEsc(v)}" onchange="pendMultiLista()">${hEsc(t)}</label>`;
+    document.getElementById('pn-mclis').innerHTML=DB.clientes.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre)).map(c=>chip('pn-mcli',c.id,c.nombre)).join('');
+    document.getElementById('pn-mcults').innerHTML=(DB.cultivos||[]).map(c=>chip('pn-mcult',c,c)).join('');
+    document.getElementById('pn-mq').value='';
     pendMultiLista();
   }
 }
 function pendMultiLote(){
-  const cli=document.getElementById('pn-cli').value,campo=document.getElementById('pn-campo').value,cult=document.getElementById('pn-cult').value,camp=getCampanaActiva();
-  return DB.lotes.filter(l=>(!cli||l.clienteId===cli)&&(!campo||l.campoId===campo)&&(!cult||cultivosRolDeLote(l.id,camp).some(c=>c.cultivo===cult)))
-    .sort((a,b)=>naturalCmp((DB.clientes.find(c=>c.id===a.clienteId)?.nombre||'')+(DB.campos.find(c=>c.id===a.campoId)?.nombre||''),(DB.clientes.find(c=>c.id===b.clienteId)?.nombre||'')+(DB.campos.find(c=>c.id===b.campoId)?.nombre||''))||naturalCmp(a.nombre,b.nombre));
+  const clis=[...document.querySelectorAll('.pn-mcli:checked')].map(x=>x.value),cults=[...document.querySelectorAll('.pn-mcult:checked')].map(x=>x.value),camp=getCampanaActiva();
+  const q=_normS(document.getElementById('pn-mq')?.value||'');
+  const nk=id=>DB.clientes.find(c=>c.id===id)?.nombre||'',nc=id=>DB.campos.find(c=>c.id===id)?.nombre||'';
+  return DB.lotes.filter(l=>(!clis.length||clis.includes(l.clienteId))&&(!cults.length||cultivosRolDeLote(l.id,camp).some(c=>cults.includes(c.cultivo)))&&(!q||_normS(l.nombre+' '+nc(l.campoId)+' '+nk(l.clienteId)).includes(q)))
+    .sort((a,b)=>naturalCmp(nk(a.clienteId)+nc(a.campoId),nk(b.clienteId)+nc(b.campoId))||naturalCmp(a.nombre,b.nombre));
 }
 function pendMultiLista(){
   const box=document.getElementById('pn-multi-list');if(!box)return;
