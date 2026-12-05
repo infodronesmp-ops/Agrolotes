@@ -427,7 +427,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v229</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v230</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -2191,8 +2191,16 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
     <div class="mb"><div class="fg">
       <div class="field"><label>Cliente *</label><select id="pn-cli" class="fi" onchange="pendNuevoCli()"></select></div>
       <div class="field"><label>Campo *</label><select id="pn-campo" class="fi" onchange="pendNuevoCampo()"></select></div>
-      <div class="field"><label>Lote</label><select id="pn-lote" class="fi"></select></div>
-      <div class="field"><label>Qué hay que ver *</label><textarea id="pn-texto" class="fi" rows="3" placeholder="Ej: ver eficacia de la aplicación de glifosato"></textarea></div>
+      <div class="field" id="pn-lote-wrap"><label>Lote</label><select id="pn-lote" class="fi"></select></div>
+      <div class="field"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;font-weight:600"><input type="checkbox" id="pn-multi" onchange="pendMultiToggle()"> 📋 Crear en varios lotes a la vez</label></div>
+      <div id="pn-multi-box" style="display:none;background:var(--bg2);border-radius:var(--r);padding:8px 10px;margin-bottom:8px">
+        <div class="muted" style="font-size:11px;margin-bottom:6px">Dejá cliente o campo en “— elegir —” para incluir todos. Filtrá por cultivo de la campaña activa y destildá los lotes que no quieras.</div>
+        <select id="pn-cult" class="fi" onchange="pendMultiLista()" style="margin-bottom:6px"></select>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span id="pn-multi-n" style="font-size:12px;font-weight:700"></span><span style="font-size:12px"><a href="#" onclick="pendMultiTodos(true);return false">todos</a> · <a href="#" onclick="pendMultiTodos(false);return false">ninguno</a></span></div>
+        <div id="pn-multi-list" style="max-height:200px;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:var(--r)"></div>
+      </div>
+      <div class="field"><label>Qué hay que ver *</label><textarea id="pn-texto" class="fi" rows="3" placeholder="Ej: ver eficacia de la aplicación de glifosato"></textarea>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button type="button" class="btn bs bxs" onclick="pendPlantilla('Contar nacimiento de plantas')">🌱 Conteo de plantas</button><button type="button" class="btn bs bxs" onclick="pendPlantilla('Buscar isoca')">🐛 Isoca</button><button type="button" class="btn bs bxs" onclick="pendPlantilla('Ver eficacia de la aplicación')">🧪 Eficacia</button><button type="button" class="btn bs bxs" onclick="pendPlantilla('Muestreo de suelo')">🪱 Suelo</button></div></div>
       <div class="field"><label>Para cuándo (opcional)</label><input type="date" id="pn-fecha" class="fi"></div>
     </div></div>
     <div class="mf"><button class="btn bs" onclick="closeModal('modal-pend')">Cancelar</button><button class="btn bp" onclick="pendNuevoGuardar()">Guardar</button></div>
@@ -6610,6 +6618,7 @@ function pendNuevoAbrir(ctx){
   sc.value=cli;
   pendNuevoCli(campo,lote);
   document.getElementById('pn-texto').value='';document.getElementById('pn-fecha').value='';
+  document.getElementById('pn-multi').checked=false;pendMultiToggle();
   openModal('modal-pend');
   setTimeout(()=>{try{document.getElementById('pn-texto').focus();}catch(e){}},300);
 }
@@ -6625,10 +6634,44 @@ function pendNuevoCampo(loteSel){
   const ls=DB.lotes.filter(l=>l.campoId===campo).sort((a,b)=>naturalCmp(a.nombre,b.nombre));
   sl.innerHTML='<option value="">🌾 Todo el campo (todos los lotes)</option>'+ls.map(l=>`<option value="${hEsc(l.id)}">${hEsc(l.nombre)}</option>`).join('');
   sl.value=(typeof loteSel==='string'&&ls.some(l=>l.id===loteSel))?loteSel:'';
+  if(document.getElementById('pn-multi')?.checked)pendMultiLista();
 }
+function pendPlantilla(t){const e=document.getElementById('pn-texto');e.value=t;e.focus();}
+function pendMultiToggle(){
+  const m=document.getElementById('pn-multi').checked;
+  document.getElementById('pn-multi-box').style.display=m?'':'none';
+  document.getElementById('pn-lote-wrap').style.display=m?'none':'';
+  if(m){
+    const sc=document.getElementById('pn-cult');
+    sc.innerHTML='<option value="">Todos los cultivos</option>'+(DB.cultivos||[]).map(c=>`<option value="${hEsc(c)}">${hEsc(c)}</option>`).join('');
+    pendMultiLista();
+  }
+}
+function pendMultiLote(){
+  const cli=document.getElementById('pn-cli').value,campo=document.getElementById('pn-campo').value,cult=document.getElementById('pn-cult').value,camp=getCampanaActiva();
+  return DB.lotes.filter(l=>(!cli||l.clienteId===cli)&&(!campo||l.campoId===campo)&&(!cult||cultivosRolDeLote(l.id,camp).some(c=>c.cultivo===cult)))
+    .sort((a,b)=>naturalCmp((DB.clientes.find(c=>c.id===a.clienteId)?.nombre||'')+(DB.campos.find(c=>c.id===a.campoId)?.nombre||''),(DB.clientes.find(c=>c.id===b.clienteId)?.nombre||'')+(DB.campos.find(c=>c.id===b.campoId)?.nombre||''))||naturalCmp(a.nombre,b.nombre));
+}
+function pendMultiLista(){
+  const box=document.getElementById('pn-multi-list');if(!box)return;
+  const ls=pendMultiLote(),camp=getCampanaActiva();
+  box.innerHTML=ls.length?ls.map(l=>{const k=DB.clientes.find(c=>c.id===l.clienteId),c=DB.campos.find(x=>x.id===l.campoId);const cu=cultivosRolDeLote(l.id,camp).map(x=>x.cultivo).join('/');return `<label style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--border);font-size:12px;cursor:pointer"><input type="checkbox" class="pn-mchk" value="${hEsc(l.id)}" checked onchange="pendMultiCuenta()"><span><strong>${hEsc(l.nombre)}</strong> · ${hEsc(k?.nombre||'?')} › ${hEsc(c?.nombre||'?')}${cu?' · 🌾 '+hEsc(cu):''}${l.ha?' · '+l.ha+' ha':''}</span></label>`;}).join(''):'<div class="muted" style="padding:10px;font-size:12px">No hay lotes con ese filtro.</div>';
+  pendMultiCuenta();
+}
+function pendMultiCuenta(){const n=document.querySelectorAll('#pn-multi-list .pn-mchk:checked').length;const e=document.getElementById('pn-multi-n');if(e)e.textContent=n+' lote(s) elegidos';}
+function pendMultiTodos(v){document.querySelectorAll('#pn-multi-list .pn-mchk').forEach(c=>{c.checked=v;});pendMultiCuenta();}
 function pendNuevoGuardar(){
   const cli=document.getElementById('pn-cli').value,campo=document.getElementById('pn-campo').value,lote=document.getElementById('pn-lote').value;
   const texto=(document.getElementById('pn-texto').value||'').trim(),fecha=document.getElementById('pn-fecha').value||null;
+  if(document.getElementById('pn-multi').checked){
+    if(!texto){mostrarSnackbar('Escribí qué hay que ver','amber');return;}
+    const ids=[...document.querySelectorAll('#pn-multi-list .pn-mchk:checked')].map(c=>c.value);
+    if(!ids.length){mostrarSnackbar('No hay lotes tildados','amber');return;}
+    const grupo=uid(),ahora=Date.now();let n=0;
+    ids.forEach(id=>{const l=DB.lotes.find(x=>x.id===id);if(!l)return;pendLista().push({id:uid(),clienteId:l.clienteId,campoId:l.campoId,loteId:l.id,texto,creado:ahora,fechaPara:fecha,estado:'pendiente',grupo});n++;});
+    save();closeModal('modal-pend');pendRefrescarTodo();
+    mostrarSnackbar('✅ Anotado en '+n+' lote(s)','green');return;
+  }
   if(!cli||!campo){mostrarSnackbar('Elegí el cliente y el campo','amber');return;}
   if(!texto){mostrarSnackbar('Escribí qué hay que ver','amber');return;}
   pendLista().push({id:uid(),clienteId:cli,campoId:campo,loteId:lote||null,texto,creado:Date.now(),fechaPara:fecha,estado:'pendiente'});
