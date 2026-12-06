@@ -443,7 +443,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v247</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v248</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -3064,6 +3064,10 @@ function _cultCat(c){
   if(/alfalfa|pastura|festuca|agropiro|campo natural|pasto/.test(c))return null; // perennes: no se siembran todos los años
   return c.trim()?'otro':null;
 }
+// Fecha límite de siembra y cosecha por tipo de cultivo (una sola definición para todas las alertas).
+function _plazosCultivo(cat,rol,y1,y2){
+  return {fina:{s:y1+'-08-10',c:y2+'-01-15'},girasol:{s:y1+'-11-25',c:y2+'-04-20'},maiz:{s:(rol==='2'?y2+'-01-05':y1+'-12-31'),c:y2+'-10-31'},soja:{s:y1+'-12-30',c:null},otro:{s:y1+'-12-30',c:null}}[cat];
+}
 const DIAS_POST_ESPERADA=30; // post-emergente: se espera si la siembra se hizo hace más de esto
 function obligatoriasFaltantes(){
   const camp=getCampanaActiva();if(!camp)return[];
@@ -3079,7 +3083,7 @@ function obligatoriasFaltantes(){
     const falta=(k,txt,tipo,plazo,cultivo)=>{if(hizo[camp+'|'+k])return;out.push({lote:l,camp,k,txt,tipo,plazo,cultivo});};
     roles.forEach((r,idx)=>{
       const cat=_cultCat(r.cultivo);if(!cat)return;
-      const pl={fina:{s:y1+'-08-10',c:y2+'-01-15'},girasol:{s:y1+'-11-25',c:y2+'-04-20'},maiz:{s:(r.rol==='2'?y2+'-01-05':y1+'-12-31'),c:y2+'-10-31'},soja:{s:y1+'-12-30',c:null},otro:{s:y1+'-12-30',c:null}}[cat];
+      const pl=_plazosCultivo(cat,r.rol,y1,y2);
       const cul=`${r.cultivo} (${ROL_LABEL[r.rol]})`,suf=idx?String(idx+1):'';
       if(hoy>pl.s&&siembras.filter(i=>i.estado==='Realizada').length<=idx)falta('siembra'+suf,'Siembra','Siembra',pl.s,cul);
       if(pl.c&&hoy>pl.c&&cosechas.length<=idx)falta('cosecha'+suf,'Cosecha','Cosecha',pl.c,cul);
@@ -6985,9 +6989,13 @@ function renderCostosRep(){
     const etG=COSTO_ETAPAS.filter(e=>sinPrecio.some(r=>(r.porEtapa[e]||0)>0));
     sinGrano=`<div style="font-weight:700;margin:18px 0 4px;padding-top:10px;border-top:2px solid var(--border)">Cultivos sin precio de venta (pastoreo, cobertura, abono verde…)</div><div class="muted" style="font-size:12px;margin-bottom:6px">Acá no hay rinde de indiferencia: se muestra solo el costo por hectárea hasta donde se cargó. Si alguno se vende, cargale el precio en ⚙️ Tarifas.</div><div style="overflow-x:auto"><table class="cstbl" style="width:100%;font-size:12px"><thead><tr><th>Cultivo / lote</th><th style="text-align:right">Ha</th>${etG.map(e=>`<th style="text-align:right">${e} USD/ha</th>`).join('')}<th style="text-align:right">Total USD/ha</th></tr></thead><tbody>${Object.keys(pc).sort().map(cu=>{const rs=pc[cu],ha=rs.reduce((a,r)=>a+r.ha,0);return `<tr style="background:var(--bg2)"><td><strong>${hEsc(cu)}</strong> <span class="muted" style="font-size:11px">${rs.length} lote(s)</span></td><td class="mono" style="text-align:right">${Math.round(ha).toLocaleString('es-AR')}</td>${etG.map(e=>`<td class="mono" style="text-align:right">${Math.round(rs.reduce((a,r)=>a+(r.porEtapa[e]||0)*r.ha,0)/ha)||'—'}</td>`).join('')}<td class="mono" style="text-align:right"><strong>${Math.round(rs.reduce((a,r)=>a+r.total*r.ha,0)/ha)}</strong></td></tr>`+rs.map(r=>`<tr style="cursor:pointer" onclick="repIrLote('${r.loteId}')"><td style="padding-left:24px">↳ ${hEsc(r.lote.nombre)} · ${hEsc(nk(r.lote.clienteId))}</td><td class="mono" style="text-align:right">${Math.round(r.ha)}</td>${etG.map(e=>`<td class="mono" style="text-align:right">${(r.porEtapa[e]||0)>0?Math.round(r.porEtapa[e]):'—'}</td>`).join('')}<td class="mono" style="text-align:right">${Math.round(r.total)}</td></tr>`).join('');}).join('')}</tbody></table></div>`;
   }
-  const sinSie=todos.filter(r=>r.inc.some(x=>/No hay una siembra/.test(x)));
+  const sinSieT=todos.filter(r=>r.inc.some(x=>/No hay una siembra/.test(x)));
+  const hoyR=hoyLocal(),[y1R,y2R]=aniosDeCampana(camp);
+  const limSie=r=>{const ro=(cultivosRolDeLote(r.loteId,camp).find(x=>x.cultivo===r.cultivo)||{}).rol||'1',cat=_cultCat(r.cultivo);const pl=cat&&_plazosCultivo(cat,ro,y1R,y2R);return pl?pl.s:null;};
+  const sinSie=sinSieT.filter(r=>{const l=limSie(r);return !l||hoyR>l;}),sinSieAun=sinSieT.filter(r=>{const l=limSie(r);return l&&hoyR<=l;});
+  const avisoAun=sinSieAun.length?`<div class="muted" style="font-size:12px;margin:8px 0">ℹ️ ${sinSieAun.length} lote(s) todavía sin siembra pero en época (la alerta salta después de la fecha límite de cada cultivo); su costo todavía no incluye semilla ni siembra: ${sinSieAun.slice(0,15).map(r=>link(r)).join(' · ')}</div>`:'';
   const avisoSie=sinSie.length?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--r);padding:8px 10px;font-size:12px;margin:8px 0">⚠️ <strong>${sinSie.length} lote(s) sin siembra cargada</strong>: su costo está incompleto (no incluye semilla ni siembra) y no es comparable con los demás. Tocá uno para abrirlo y cargar la actividad:<br>${sinSie.slice(0,15).map(r=>`• ${link(r)}`).join('<br>')}${sinSie.length>15?'<br>…':''}</div>`:'';
-  if(!rows.length){box.innerHTML=aviso+avisoSie+sinGrano+((aviso||sinGrano)?'':'<div class="muted" style="padding:20px;text-align:center">No hay lotes con costos cargados para ese filtro. Cargá las actividades de los lotes y las tarifas en 💵 Costos por lote.</div>');return;}
+  if(!rows.length){box.innerHTML=aviso+avisoSie+avisoAun+sinGrano+((aviso||sinGrano)?'':'<div class="muted" style="padding:20px;text-align:center">No hay lotes con costos cargados para ese filtro. Cargá las actividades de los lotes y las tarifas en 💵 Costos por lote.</div>');return;}
   const calcG=g=>{const ha=g.rows.reduce((a,r)=>a+r.ha,0);g.ha=ha;g.n=g.rows.length;g.u={};g.k={};
     COSTO_ETAPAS_REP.forEach(e=>{g.u[e]=g.rows.reduce((a,r)=>a+r.u[e]*r.ha,0)/ha;g.k[e]=g.rows.reduce((a,r)=>a+r.k[e]*r.ha,0)/ha;});
     g.uT=g.rows.reduce((a,r)=>a+r.uT*r.ha,0)/ha;g.kT=g.rows.reduce((a,r)=>a+r.kT*r.ha,0)/ha;
@@ -7024,7 +7032,7 @@ function renderCostosRep(){
       return h;};
     const tabla=`<div style="overflow-x:auto;margin-top:10px"><table class="cstbl" style="width:100%;font-size:12px"><thead><tr><th>${modo==='lote'?'Lote':'Cliente'} <span class="muted" style="font-weight:400">(tildado = cuenta en el promedio${modo==='lote'?'':'; tocá para ver sus lotes'})</span></th><th style="text-align:right">Lotes</th><th style="text-align:right">Ha</th>${ets.map(e=>`<th style="text-align:right">${e}</th>`).join('')}<th style="text-align:right">Total ${unit}</th><th style="text-align:right">vs prom.</th><th>Donde más se aleja</th></tr></thead><tbody>${gs.map(fila).join('')}</tbody></table></div>`;
     return head+cards+chart+tabla;};
-  let html=aviso+avisoSie;
+  let html=aviso+avisoSie+avisoAun;
   if(!cult){
     const porC={};rows.forEach(r=>{(porC[r.cultivo]=porC[r.cultivo]||{lab:r.cultivo,rows:[]}).rows.push(r);});
     const cs=Object.values(porC).map(calcG).sort((a,b)=>b.ha-a.ha);
