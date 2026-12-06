@@ -428,7 +428,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v243</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v245</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -6642,7 +6642,27 @@ function costosPreciosDefecto(){return{
   Cebada:{usd:200,fecha:'2026-12-05',fuente:'Cebada forrajera Bahía Blanca: prom. mayo–agosto 199 (CREEBBA), cotiz. 26/11: 200'},
   'Maíz':{usd:172,fecha:'2026-11-30',fuente:'Pizarra Bahía Blanca 30/11/2026 (valor de un día, no promedio)'},
   Girasol:{usd:470,fecha:'2026-11-30',fuente:'Pizarra Bahía Blanca 30/11/2026 (estimado, valor de un día)'}};}
-function costosCfg(){if(!DB.costosCfg||typeof DB.costosCfg!=='object')DB.costosCfg={};const c=DB.costosCfg;if(!c.tarifas)c.tarifas={};if(!c.precios)c.precios=costosPreciosDefecto();if(c.comerPct===undefined)c.comerPct=3;if(c.arrPct===undefined)c.arrPct=25;if(c.embolsada!==undefined){if(!(parseFloat(c.fleteCorto)>0)&&parseFloat(c.embolsada)>0)c.fleteCorto=c.embolsada;delete c.embolsada;}if(!c.semilla)c.semilla={};if(!c.fertSiembra)c.fertSiembra={};return c;}
+function _cultFam(x){return _normS(x||'').replace(/[^a-z]+/g,' ').trim().split(' ')[0];}
+// Familias de cultivo para el precio de referencia: Maíz, Maíz (Primera) y Maíz (Segunda) comparten un solo precio.
+function cultFamilias(){
+  const m={};(DB.cultivos||[]).filter(x=>!/barbecho/i.test(x)).forEach(x=>{const k=_cultFam(x);if(!k)return;const nom=x.trim().split(/[\s(]+/)[0];(m[k]=m[k]||{nombre:nom,vars:[]}).vars.push(x);if(nom.length<m[k].nombre.length)m[k].nombre=nom;});
+  return Object.values(m);
+}
+function cfgCult(obj,cult){
+  if(!obj)return undefined;if(obj[cult]!==undefined&&obj[cult]!=='')return obj[cult];
+  const w=x=>_normS(x||'').replace(/[^a-z]+/g,' ').trim().split(' ')[0];const n=w(cult);if(!n)return undefined;
+  const k=Object.keys(obj).find(x=>w(x)===n&&obj[x]!==undefined&&obj[x]!=='');return k!==undefined?obj[k]:undefined;
+}
+function _costosUnificarPrecios(c){
+  const g={};Object.keys(c.precios).forEach(k=>{const f=_cultFam(k);if(f)(g[f]=g[f]||[]).push(k);});
+  Object.values(g).forEach(ks=>{
+    const canon=ks.slice().sort((a,b)=>a.length-b.length)[0].trim().split(/[\s(]+/)[0];
+    if(ks.length===1&&ks[0]===canon)return;
+    const val=c.precios[canon]||ks.map(k=>c.precios[k]).filter(Boolean).sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||'')))[0];
+    ks.forEach(k=>{delete c.precios[k];});if(val)c.precios[canon]=val;
+  });
+}
+function costosCfg(){if(!DB.costosCfg||typeof DB.costosCfg!=='object')DB.costosCfg={};const c=DB.costosCfg;if(!c.tarifas)c.tarifas={};if(!c.precios)c.precios=costosPreciosDefecto();_costosUnificarPrecios(c);if(c.comerPct===undefined)c.comerPct=3;if(c.arrPct===undefined)c.arrPct=25;if(c.embolsada!==undefined){if(!(parseFloat(c.fleteCorto)>0)&&parseFloat(c.embolsada)>0)c.fleteCorto=c.embolsada;delete c.embolsada;}if(!c.semilla)c.semilla={};if(!c.fertSiembra)c.fertSiembra={};return c;}
 function _costoClase(tipo){const t=_normS(tipo||'');if(/servicio|mano de obra/.test(t))return'Labor';if(/herbicida/.test(t))return'Herbicidas';if(/fungicida/.test(t))return'Fungicidas';if(/insecticida/.test(t))return'Insecticidas';if(/fertiliz/.test(t))return'Fertilizantes';if(/curasemilla/.test(t))return'Curasemilla';return'Otros insumos';}
 function _sumaDias(f,n){const d=new Date(f+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
 // Fertilización: el producto va como texto ("Urea 46%") y la dosis también ("100 kg/ha").
@@ -6716,8 +6736,8 @@ function costosLote(loteId,camp,incProg){
   });
   if(haySiembra){
     const s=ex.find(e=>e.clave==='semilla');
-    if(!s){const v=parseFloat(cfg.semilla[cultivo])||0;if(v)add('Siembra','Semilla','Semilla ('+cultivo+')',v,{});else inc.add('Falta el costo de la semilla');}
-    if(!ex.some(e=>e.clave==='fertSiembra')){const v=parseFloat(cfg.fertSiembra[cultivo])||0;if(v)add('Siembra','Fertilizantes','Fertilizante de siembra ('+cultivo+')',v,{});}
+    if(!s){const v=parseFloat(cfgCult(cfg.semilla,cultivo))||0;if(v)add('Siembra','Semilla','Semilla ('+cultivo+')',v,{});else inc.add('Falta el costo de la semilla');}
+    if(!ex.some(e=>e.clave==='fertSiembra')){const v=parseFloat(cfgCult(cfg.fertSiembra,cultivo))||0;if(v)add('Siembra','Fertilizantes','Fertilizante de siembra ('+cultivo+')',v,{});}
   }
   ex.filter(e=>e.clave!=='fleteCorto').forEach(e=>add(e.etapa||'Cultivo',e.clave==='semilla'?'Semilla':e.clave==='fertSiembra'?'Fertilizantes':'Otros insumos',e.concepto||'Costo manual',parseFloat(e.usdHa)||0,{extraId:e.id}));
   tiene.sie=items.some(i=>i.tipo==='Siembra');tiene.cos=items.some(i=>i.tipo==='Cosecha'&&(i.estado==='Realizada'||incProg));
@@ -6734,7 +6754,7 @@ function costosLote(loteId,camp,incProg){
   if(gh>0){add('Generales','Otros','Gastos generales',gh,{key:'g|otros',excl:exc.has('g|otros')});aplicarOv(lines[lines.length-1]);}
   const porEtapa={};COSTO_ETAPAS.forEach(e=>porEtapa[e]=0);lines.forEach(l=>{if(!l.excl)porEtapa[l.etapa]=(porEtapa[l.etapa]||0)+l.usdHa;});
   const total=lines.reduce((a,l)=>a+(l.excl?0:l.usdHa),0);
-  const pr=cfg.precios[cultivo]&&parseFloat(cfg.precios[cultivo].usd)||0,com=parseFloat(cfg.comerPct)||0;
+  const pr=(()=>{const o=cfgCult(cfg.precios,cultivo);return o&&parseFloat(o.usd)||0;})(),com=parseFloat(cfg.comerPct)||0;
   const fcEx=ex.find(e=>e.clave==='fleteCorto');
   const fc=fcEx?(parseFloat(fcEx.usdTn)||0):(parseFloat(cfg.fleteCorto)||0),fl=parseFloat(cfg.fleteLargo)||0,emb=0;
   const fijosTn=fc+fl+emb;
@@ -6900,26 +6920,27 @@ function _repVec(r,arrP,Y){
   r.u=u;r.k=k;r.uT=COSTO_ETAPAS_REP.reduce((a,e)=>a+u[e],0);r.kT=COSTO_ETAPAS_REP.reduce((a,e)=>a+k[e],0);
 }
 function _repChart(items,vista,unit){
-  const colW=50,gap=16,padL=44,padT=24,H=230,rot=items.length>6;
-  const padB=rot?88:36,W=padL+items.length*(colW+gap)+10;
+  const n=items.length,colW=Math.max(52,Math.min(92,Math.floor(900/n/1.35))),gap=Math.round(colW*0.42),padL=48,padT=26,H=320;
+  const slot=colW+gap,maxLen=Math.max(...items.map(i=>Math.min(i.lab.length,22)));
+  const rot=maxLen*6.3>slot-8,padB=rot?130:44,W=padL+n*slot+10;
   const mx=vista==='pct'?100:Math.max(...items.map(i=>i.total),1);
   const present=COSTO_ETAPAS_REP.filter(e=>items.some(i=>i.et[e]>0));
-  let o=`<svg width="${W}" height="${padT+H+padB}" viewBox="0 0 ${W} ${padT+H+padB}" role="img" aria-label="Costos por etapa, columnas apiladas">`;
-  const tk=4;for(let t=0;t<=tk;t++){const y=padT+H-H*t/tk,vv=mx*t/tk;o+=`<line x1="${padL-4}" x2="${W}" y1="${y}" y2="${y}" stroke="#e4e0d8" stroke-width="1"/><text x="${padL-8}" y="${y+4}" font-size="10" text-anchor="end" fill="#666">${vista==='pct'?Math.round(vv)+'%':Math.round(vv).toLocaleString('es-AR')}</text>`;}
+  let o=`<svg width="${W}" height="${padT+H+padB}" viewBox="0 0 ${W} ${padT+H+padB}" style="display:block;margin:0 auto" role="img" aria-label="Costos por etapa, columnas apiladas">`;
+  const tk=4;for(let t=0;t<=tk;t++){const y=padT+H-H*t/tk,vv=mx*t/tk;o+=`<line x1="${padL-4}" x2="${W-4}" y1="${y}" y2="${y}" stroke="#e4e0d8" stroke-width="1"/><text x="${padL-8}" y="${y+4}" font-size="11" text-anchor="end" fill="#666">${vista==='pct'?Math.round(vv)+'%':Math.round(vv).toLocaleString('es-AR')}</text>`;}
   items.forEach((it,i)=>{
-    const x=padL+i*(colW+gap)+gap/2;let y=padT+H;
+    const x=padL+i*slot+gap/2,cx=x+colW/2;let y=padT+H;
     present.forEach(e=>{const val=it.et[e]||0;if(!(val>0))return;
       const share=val/it.total,h=(vista==='pct'?share*100:val)/mx*H;y-=h;
       const tip=`${it.lab} · ${e}: ${Math.round(val).toLocaleString('es-AR')} ${unit} (${(share*100).toFixed(0)}% del total)`;
       o+=`<rect x="${x}" y="${y}" width="${colW}" height="${Math.max(h,0)}" fill="${COSTO_COLORES[e]}" stroke="#fff" stroke-width="2"><title>${hEsc(tip)}</title></rect>`;
-      if(h>=15)o+=`<text x="${x+colW/2}" y="${y+h/2+4}" font-size="11" text-anchor="middle" fill="${COSTO_TXT_OSCURO[e]?'#191919':'#fff'}" style="pointer-events:none">${vista==='pct'?Math.round(share*100)+'%':Math.round(val).toLocaleString('es-AR')}</text>`;});
-    o+=`<text x="${x+colW/2}" y="${y-5}" font-size="11" text-anchor="middle" font-weight="700" fill="#191919">${Math.round(it.total).toLocaleString('es-AR')}</text>`;
-    const lb=it.lab.length>14?it.lab.slice(0,13)+'…':it.lab,ly=padT+H+14;
-    o+=rot?`<text transform="rotate(-38 ${x+colW/2} ${ly})" x="${x+colW/2}" y="${ly}" font-size="11" text-anchor="end" fill="#444" ${it.avg?'font-weight="700"':''}><title>${hEsc(it.lab)}</title>${hEsc(lb)}</text>`:`<text x="${x+colW/2}" y="${ly}" font-size="11" text-anchor="middle" fill="#444" ${it.avg?'font-weight="700"':''}><title>${hEsc(it.lab)}</title>${hEsc(lb)}</text>`;
+      if(h>=12)o+=`<text x="${cx}" y="${y+h/2+4}" font-size="${h>=16?12:10}" text-anchor="middle" fill="${COSTO_TXT_OSCURO[e]?'#191919':'#fff'}" style="pointer-events:none">${vista==='pct'?Math.round(share*100)+'%':Math.round(val).toLocaleString('es-AR')}</text>`;});
+    o+=`<text x="${cx}" y="${y-6}" font-size="12" text-anchor="middle" font-weight="700" fill="#191919">${Math.round(it.total).toLocaleString('es-AR')}</text>`;
+    const lb=it.lab.length>22?it.lab.slice(0,21)+'…':it.lab,ly=padT+H+16;
+    o+=rot?`<text transform="rotate(-40 ${cx+4} ${ly})" x="${cx+4}" y="${ly}" font-size="12" text-anchor="end" fill="#333" ${it.avg?'font-weight="700"':''}><title>${hEsc(it.lab)}</title>${hEsc(lb)}</text>`:`<text x="${cx}" y="${ly}" font-size="12" text-anchor="middle" fill="#333" ${it.avg?'font-weight="700"':''}><title>${hEsc(it.lab)}</title>${hEsc(lb)}</text>`;
   });
   o+='</svg>';
-  const leg=present.map(e=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-size:12px"><span style="width:10px;height:10px;background:${COSTO_COLORES[e]};display:inline-block;border-radius:2px"></span>${e}</span>`).join('');
-  return `<div style="margin-bottom:4px">${leg}</div><div style="overflow-x:auto;background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:6px 4px">${o}</div>`;
+  const leg=present.map(e=>`<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:12px"><span style="width:11px;height:11px;background:${COSTO_COLORES[e]};display:inline-block;border-radius:2px"></span>${e}</span>`).join('');
+  return `<div style="margin:6px 0">${leg}</div><div style="overflow-x:auto;background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:10px 6px">${o}</div><div class="muted" style="font-size:11px;margin:4px 0 0">Los tramos muy chicos no llevan número: pasá el cursor (o el dedo) por encima para verlo, o mirá la tabla de abajo.</div>`;
 }
 function renderCostosRep(){
   const box=document.getElementById('cr-body');if(!box)return;
@@ -6938,7 +6959,8 @@ function renderCostosRep(){
   const rows=todos.filter(r=>r[indK]>0&&r.precio>0);
   const sinP=todos.filter(r=>!(r[indK]>0&&r.precio>0));
   rows.forEach(r=>_repVec(r,arrP,r[indK]));
-  const aviso=sinP.length?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--r);padding:8px 10px;font-size:12px;margin:8px 0">⚠️ ${sinP.length} lote(s) no entran porque falta el precio de referencia de su cultivo (⚙️ Tarifas) o el precio neto no alcanza: ${hEsc(sinP.slice(0,6).map(r=>r.lote.nombre).join(', '))}${sinP.length>6?'…':''}.</div>`:'';
+  const motivo=r=>!(r.precio>0)?`el cultivo "${hEsc(r.cultivo)}" no tiene precio de referencia en ⚙️ Tarifas`:`el precio neto da USD ${(arr?r.netoArr:r.netoTn).toFixed(0)}/tn: precio ${r.precio.toFixed(0)}, comercialización ${r.com}%, flete corto/embolsada ${r.fc}${r.fcExId?' (cargado en este lote)':''}, flete largo ${r.fl}`;
+  const aviso=sinP.length?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--r);padding:8px 10px;font-size:12px;margin:8px 0">⚠️ <strong>${sinP.length} lote(s) no entran al reporte</strong> (tocá uno para abrirlo):<br>${sinP.slice(0,12).map(r=>`• <a href="#" onclick="repIrLote('${r.loteId}');return false" style="color:inherit;text-decoration:underline">${hEsc(r.lote.nombre)} · ${hEsc(nk(r.lote.clienteId))}</a>: ${motivo(r)}`).join('<br>')}${sinP.length>12?'<br>…':''}</div>`:'';
   if(!rows.length){box.innerHTML=aviso+'<div class="muted" style="padding:20px;text-align:center">No hay lotes con costos y precio cargados para ese filtro. Cargá las actividades de los lotes y las tarifas en 💵 Costos por lote.</div>';return;}
   const calcG=g=>{const ha=g.rows.reduce((a,r)=>a+r.ha,0);g.ha=ha;g.n=g.rows.length;g.u={};g.k={};
     COSTO_ETAPAS_REP.forEach(e=>{g.u[e]=g.rows.reduce((a,r)=>a+r.u[e]*r.ha,0)/ha;g.k[e]=g.rows.reduce((a,r)=>a+r.k[e]*r.ha,0)/ha;});
@@ -6996,7 +7018,7 @@ function costosResumenHTML(r){
   <table class="cstbl" style="width:100%;font-size:12px"><thead><tr><th>Etapa</th><th style="text-align:right">USD/ha</th><th style="text-align:right">% del total</th></tr></thead><tbody>${fila}</tbody></table></div>`;
 }
 function costosMargenHTML(r){
-  const cfg=costosCfg(),p=(cfg.precios||{})[r.cultivo];
+  const cfg=costosCfg(),p=cfgCult(cfg.precios,r.cultivo);
   if(!p||!(parseFloat(p.usd)>0))return`<div class="muted" style="font-size:12px;margin:8px 0">Sin precio de referencia para ${hEsc(r.cultivo)}: cargalo en ⚙️ Tarifas para ver el rinde de indiferencia y la sensibilidad.</div>`;
   if(!(r.total>0))return'';
   const pr=parseFloat(p.usd),com=r.com,rin=COSTO_RINDES[r.cultivo]||[2500,3000,3500,4000,4500];
@@ -7043,7 +7065,7 @@ function costosCfgAbrir(){
   <div style="font-weight:700;margin:12px 0 4px">Semilla (USD/ha por cultivo)</div>${cults.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0"><span>${hEsc(x)}</span>${num('s:'+x,c.semilla[x])}</div>`).join('')}
   <div style="font-weight:700;margin:12px 0 4px">Fertilizante de siembra (USD/ha por cultivo, opcional)</div>${cults.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0"><span>${hEsc(x)}</span>${num('f:'+x,c.fertSiembra[x])}</div>`).join('')}
   <div style="font-weight:700;margin:12px 0 4px">Precio de referencia de venta (USD/tn)</div>
-  <div class="muted" style="font-size:11px;margin-bottom:4px">Lo usa el rinde de indiferencia y la tabla de sensibilidad. Vienen cargados aproximados (Bahía Blanca); cambialos cuando quieras.</div>${cults.map(x=>{const pp=c.precios[x];return `<div style="padding:3px 0"><div style="display:flex;justify-content:space-between;align-items:center"><span>${hEsc(x)}</span>${num('p:'+x,pp&&pp.usd)}</div>${pp&&pp.fuente?`<div class="muted" style="font-size:10px">${hEsc(pp.fuente)}${pp.fecha?' · '+_pendF(pp.fecha)+'/'+pp.fecha.slice(0,4):''}</div>`:''}</div>`;}).join('')}
+  <div class="muted" style="font-size:11px;margin-bottom:4px">Lo usa el rinde de indiferencia y la tabla de sensibilidad. Un solo precio por cultivo: maíz de primera, de segunda y sin aclarar usan el mismo. Vienen cargados aproximados (Bahía Blanca); cambialos cuando quieras.</div>${cultFamilias().map(f=>{const x=f.nombre,pp=c.precios[x];return `<div style="padding:3px 0"><div style="display:flex;justify-content:space-between;align-items:center"><span>${hEsc(x)}${f.vars.length>1?` <span class="muted" style="font-size:10px">(también ${hEsc(f.vars.filter(v=>v!==x).join(', '))})</span>`:''}</span>${num('p:'+x,pp&&pp.usd)}</div>${pp&&pp.fuente?`<div class="muted" style="font-size:10px">${hEsc(pp.fuente)}${pp.fecha?' · '+_pendF(pp.fecha)+'/'+pp.fecha.slice(0,4):''}</div>`:''}</div>`;}).join('')}
   <div style="font-weight:700;margin:12px 0 4px">Después de la cosecha (dependen de los kilos)</div>
   <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0"><span>Gastos de comercialización (% de lo vendido)</span>${num('comerPct',c.comerPct)}</div>
   <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0"><span>Flete corto o embolsada/extracción (USD/tn)</span>${num('fleteCorto',c.fleteCorto)}</div>
