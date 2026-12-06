@@ -428,7 +428,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v245</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v246</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -6959,9 +6959,16 @@ function renderCostosRep(){
   const rows=todos.filter(r=>r[indK]>0&&r.precio>0);
   const sinP=todos.filter(r=>!(r[indK]>0&&r.precio>0));
   rows.forEach(r=>_repVec(r,arrP,r[indK]));
-  const motivo=r=>!(r.precio>0)?`el cultivo "${hEsc(r.cultivo)}" no tiene precio de referencia en ⚙️ Tarifas`:`el precio neto da USD ${(arr?r.netoArr:r.netoTn).toFixed(0)}/tn: precio ${r.precio.toFixed(0)}, comercialización ${r.com}%, flete corto/embolsada ${r.fc}${r.fcExId?' (cargado en este lote)':''}, flete largo ${r.fl}`;
-  const aviso=sinP.length?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--r);padding:8px 10px;font-size:12px;margin:8px 0">⚠️ <strong>${sinP.length} lote(s) no entran al reporte</strong> (tocá uno para abrirlo):<br>${sinP.slice(0,12).map(r=>`• <a href="#" onclick="repIrLote('${r.loteId}');return false" style="color:inherit;text-decoration:underline">${hEsc(r.lote.nombre)} · ${hEsc(nk(r.lote.clienteId))}</a>: ${motivo(r)}`).join('<br>')}${sinP.length>12?'<br>…':''}</div>`:'';
-  if(!rows.length){box.innerHTML=aviso+'<div class="muted" style="padding:20px;text-align:center">No hay lotes con costos y precio cargados para ese filtro. Cargá las actividades de los lotes y las tarifas en 💵 Costos por lote.</div>';return;}
+  const sinPrecio=sinP.filter(r=>!(r.precio>0)),netoNeg=sinP.filter(r=>r.precio>0);
+  const link=r=>`<a href="#" onclick="repIrLote('${r.loteId}');return false" style="color:inherit;text-decoration:underline">${hEsc(r.lote.nombre)} · ${hEsc(nk(r.lote.clienteId))} · ${hEsc(r.cultivo)}</a>`;
+  const aviso=netoNeg.length?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--r);padding:8px 10px;font-size:12px;margin:8px 0">⚠️ <strong>${netoNeg.length} lote(s) no entran al reporte porque el precio de venta no alcanza a pagar comercialización y fletes</strong> (tocá uno para abrirlo):<br>${netoNeg.slice(0,12).map(r=>`• ${link(r)}: precio ${r.precio.toFixed(0)} USD/tn contra ${(r.precio*r.com/100+r.fijosTn).toFixed(0)} USD/tn de comercialización y fletes`).join('<br>')}${netoNeg.length>12?'<br>…':''}<br><span class="muted">Si ese cultivo no se cosecha ni se vende (pastoreo, cobertura), dejá su precio vacío en ⚙️ Tarifas y pasa a la sección de abajo. Si se vende, corregí el precio o el flete cargado en el lote.</span></div>`:'';
+  let sinGrano='';
+  if(sinPrecio.length){
+    const pc={};sinPrecio.forEach(r=>{(pc[r.cultivo]=pc[r.cultivo]||[]).push(r);});
+    const etG=COSTO_ETAPAS.filter(e=>sinPrecio.some(r=>(r.porEtapa[e]||0)>0));
+    sinGrano=`<div style="font-weight:700;margin:18px 0 4px;padding-top:10px;border-top:2px solid var(--border)">Cultivos sin precio de venta (pastoreo, cobertura, abono verde…)</div><div class="muted" style="font-size:12px;margin-bottom:6px">Acá no hay rinde de indiferencia: se muestra solo el costo por hectárea hasta donde se cargó. Si alguno se vende, cargale el precio en ⚙️ Tarifas.</div><div style="overflow-x:auto"><table class="cstbl" style="width:100%;font-size:12px"><thead><tr><th>Cultivo / lote</th><th style="text-align:right">Ha</th>${etG.map(e=>`<th style="text-align:right">${e} USD/ha</th>`).join('')}<th style="text-align:right">Total USD/ha</th></tr></thead><tbody>${Object.keys(pc).sort().map(cu=>{const rs=pc[cu],ha=rs.reduce((a,r)=>a+r.ha,0);return `<tr style="background:var(--bg2)"><td><strong>${hEsc(cu)}</strong> <span class="muted" style="font-size:11px">${rs.length} lote(s)</span></td><td class="mono" style="text-align:right">${Math.round(ha).toLocaleString('es-AR')}</td>${etG.map(e=>`<td class="mono" style="text-align:right">${Math.round(rs.reduce((a,r)=>a+(r.porEtapa[e]||0)*r.ha,0)/ha)||'—'}</td>`).join('')}<td class="mono" style="text-align:right"><strong>${Math.round(rs.reduce((a,r)=>a+r.total*r.ha,0)/ha)}</strong></td></tr>`+rs.map(r=>`<tr style="cursor:pointer" onclick="repIrLote('${r.loteId}')"><td style="padding-left:24px">↳ ${hEsc(r.lote.nombre)} · ${hEsc(nk(r.lote.clienteId))}</td><td class="mono" style="text-align:right">${Math.round(r.ha)}</td>${etG.map(e=>`<td class="mono" style="text-align:right">${(r.porEtapa[e]||0)>0?Math.round(r.porEtapa[e]):'—'}</td>`).join('')}<td class="mono" style="text-align:right">${Math.round(r.total)}</td></tr>`).join('');}).join('')}</tbody></table></div>`;
+  }
+  if(!rows.length){box.innerHTML=aviso+sinGrano+((aviso||sinGrano)?'':'<div class="muted" style="padding:20px;text-align:center">No hay lotes con costos cargados para ese filtro. Cargá las actividades de los lotes y las tarifas en 💵 Costos por lote.</div>');return;}
   const calcG=g=>{const ha=g.rows.reduce((a,r)=>a+r.ha,0);g.ha=ha;g.n=g.rows.length;g.u={};g.k={};
     COSTO_ETAPAS_REP.forEach(e=>{g.u[e]=g.rows.reduce((a,r)=>a+r.u[e]*r.ha,0)/ha;g.k[e]=g.rows.reduce((a,r)=>a+r.k[e]*r.ha,0)/ha;});
     g.uT=g.rows.reduce((a,r)=>a+r.uT*r.ha,0)/ha;g.kT=g.rows.reduce((a,r)=>a+r.kT*r.ha,0)/ha;
@@ -7006,6 +7013,7 @@ function renderCostosRep(){
     html+=`<div style="font-weight:700;margin:4px 0 6px">Resumen de la campaña ${hEsc(camp)} — cada cultivo por separado</div><div style="overflow-x:auto"><table class="cstbl" style="width:100%;font-size:12px"><thead><tr><th>Cultivo</th><th style="text-align:right">Clientes</th><th style="text-align:right">Lotes</th><th style="text-align:right">Ha</th>${ets.map(e=>`<th style="text-align:right">${e} USD/ha</th>`).join('')}<th style="text-align:right">Directo USD/ha</th><th style="text-align:right">Rinde de indiferencia kg/ha</th></tr></thead><tbody>${cs.map(g=>`<tr><td><strong>${hEsc(g.lab)}</strong></td><td class="mono" style="text-align:right">${g.ncli}</td><td class="mono" style="text-align:right">${g.n}</td><td class="mono" style="text-align:right">${fmtN(g.ha)}</td>${ets.map(e=>`<td class="mono" style="text-align:right">${g.u[e]>0?fmtN(g.u[e]):'—'}</td>`).join('')}<td class="mono" style="text-align:right"><strong>${fmtN(g.dirHa)}</strong></td><td class="mono" style="text-align:right"><strong>${fmtN(g.kT)}</strong></td></tr>`).join('')}</tbody></table></div>`;
     cs.forEach(g=>{html+=bloque(g.lab,g.rows);});
   }else html+=bloque(cult,rows);
+  html+=sinGrano;
   html+=`<div class="muted" style="font-size:11px;margin-top:12px">Todo ponderado por hectáreas y sin ningún rinde estimado. Cada columna mide cuántos kilos por hectárea hacen falta para pagar cada etapa; la columna completa es el <strong>rinde de indiferencia</strong> (con ese rinde se paga todo, incluida la poscosecha${arr?' y el '+Math.round(arrP*100)+'% del dueño':''}). Los kilos salen de los costos en USD divididos por el precio de referencia del cultivo. Rojo/verde: la etapa está 20% o más por encima/debajo del promedio. Destildá un cliente atípico para sacarlo del promedio; tocá un lote para abrirlo y editarlo.</div>`;
   box.innerHTML=html;
 }
@@ -7019,7 +7027,7 @@ function costosResumenHTML(r){
 }
 function costosMargenHTML(r){
   const cfg=costosCfg(),p=cfgCult(cfg.precios,r.cultivo);
-  if(!p||!(parseFloat(p.usd)>0))return`<div class="muted" style="font-size:12px;margin:8px 0">Sin precio de referencia para ${hEsc(r.cultivo)}: cargalo en ⚙️ Tarifas para ver el rinde de indiferencia y la sensibilidad.</div>`;
+  if(!p||!(parseFloat(p.usd)>0))return`<div class="muted" style="font-size:12px;margin:8px 0">${hEsc(r.cultivo)} no tiene precio de venta, así que no se calcula rinde de indiferencia (es lo normal en pastoreo o cobertura). Si lo vendés, cargá el precio en ⚙️ Tarifas.</div>`;
   if(!(r.total>0))return'';
   const pr=parseFloat(p.usd),com=r.com,rin=COSTO_RINDES[r.cultivo]||[2500,3000,3500,4000,4500];
   const netoDe=pp=>pp*(1-com/100)-r.fijosTn;
@@ -7028,7 +7036,8 @@ function costosMargenHTML(r){
   const faltan=[];if(!(parseFloat(cfg.fleteLargo)>0))faltan.push('flete largo');if(!(r.fc>0))faltan.push('flete corto o embolsada/extracción');
   const ded=[com?com+'% comercialización':'',r.fc?'flete corto/embolsada '+r.fc+(r.fcExId?' (propio de este lote)':''):'',r.fl?'flete largo '+r.fl:'',''].filter(Boolean);
   return `<div style="border:1px solid var(--border);border-radius:var(--r);padding:8px 10px;margin:10px 0;background:var(--bg2)">
-  <div style="font-size:13px"><strong>Rinde de indiferencia: ${r.indif?Math.round(r.indif).toLocaleString('es-AR')+' kg/ha':'— (el precio neto no alcanza)'}</strong> <span class="muted">(cubre los costos de USD ${r.total.toFixed(0)}/ha)</span></div>
+  <div style="font-size:13px"><strong>Rinde de indiferencia: ${r.indif?Math.round(r.indif).toLocaleString('es-AR')+' kg/ha':'— (no se puede calcular)'}</strong> <span class="muted">(cubre los costos de USD ${r.total.toFixed(0)}/ha)</span></div>
+  ${!r.indif?`<div style="font-size:12px;color:#b45309;margin-top:3px">El precio de referencia (USD ${pr.toFixed(0)}/tn) no alcanza a pagar la comercialización y los fletes (USD ${(pr*com/100+r.fijosTn).toFixed(0)}/tn). Si este cultivo no se cosecha ni se vende (pastoreo, cobertura), dejá su precio vacío en ⚙️ Tarifas y listo.</div>`:''}
   <div style="font-size:12px;margin-top:3px">Precio neto por tonelada: <strong>USD ${netoDe(pr).toFixed(0)}</strong> <span class="muted">= ${pr.toFixed(0)} de referencia${ded.length?' menos '+ded.join(', ')+(r.fl||r.fc||r.emb?' (USD/tn)':''):''}</span>${r.fcExId?` <button class="btn bs bxs" onclick="costosExtraBorrar('${r.fcExId}')" title="Volver al flete corto general">🗑</button>`:''}</div>
   ${faltan.length?`<div style="font-size:11px;color:#b45309;margin-top:3px">⚠️ Sin cargar: ${faltan.join(', ')} (⚙️ Tarifas${faltan.includes('flete corto o embolsada/extracción')?' o ＋ Costo manual → flete corto de este lote':''}). Hasta entonces el rinde de indiferencia queda por debajo del real.</div>`:''}
   ${r.arrP>0?`<div style="font-size:12px;margin-top:3px">Si el campo fuera a porcentaje (el dueño recibe el ${Math.round(r.arrP*100)}% de la producción): precio neto USD ${r.netoArr.toFixed(0)}/tn · <strong>indiferencia ${r.indifArr?Math.round(r.indifArr).toLocaleString('es-AR')+' kg/ha':'—'}</strong></div>`:''}
