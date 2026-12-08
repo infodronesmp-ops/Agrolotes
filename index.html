@@ -443,7 +443,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v253</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v254</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -3342,7 +3342,7 @@ function revisarSecciones(){
     {t:'↔️ Inicio posterior a la fecha límite',d:'La fecha de inicio es más tarde que la fecha límite.',items:acts.filter(a=>a.fecha&&a.fechaFin&&a.fecha>a.fechaFin).map(o=>({k:'act',o,extra:`inicio ${o.fecha} · límite ${o.fechaFin}`})).concat(progs.filter(r=>r.fechaInicio&&r.fechaLimite&&r.fechaInicio>r.fechaLimite).map(o=>({k:'rel',o,extra:`inicio ${o.fechaInicio} · límite ${o.fechaLimite}`})))},
     {t:'⌛ Pendientes con inicio muy viejo y sin fecha límite',d:'Más de 30 días desde la fecha de inicio y sin fecha límite, por eso no figuran como vencidas.',items:(()=>{const hoy=hoyLocal();const lim=new Date(hoy);lim.setDate(lim.getDate()-30);const L=lim.toISOString().slice(0,10);return acts.filter(a=>!a.fechaFin&&a.fecha&&a.fecha<L).map(o=>({k:'act',o,extra:'inicio '+o.fecha})).concat(progs.filter(r=>!r.fechaLimite&&r.fechaInicio&&r.fechaInicio<L).map(o=>({k:'rel',o,extra:'inicio '+o.fechaInicio})));})()},
     {t:'🔁 Lotes con nombre repetido',d:'Mismo nombre dentro de un mismo campo: suelen ser duplicados.',items:(()=>{const g={};(DB.lotes||[]).forEach(l=>{const k=l.campoId+'|'+_normS(l.nombre).replace(/\s+/g,' ').trim();(g[k]=g[k]||[]).push(l);});return Object.values(g).filter(a=>a.length>1).flat().map(o=>({k:'lote',o}));})()},
-    {t:'🔬 Diagnósticos sin nombre común o sin categoría',d:'Del catálogo de diagnósticos: sin nombre común, o con una categoría que ya no existe. Si no tiene categoría se toma como "Maleza".',items:(DB.malezas||[]).map(m=>{const f=[];if(!m.comun)f.push('nombre común');if(m.categoria&&!categoriasDiag().some(c=>c.nombre===m.categoria))f.push('categoría ("'+m.categoria+'" no existe)');return f.length?{k:'mal',o:m,falta:f}:null;}).filter(Boolean).sort((a,b)=>_normS(a.o.cientifico).localeCompare(_normS(b.o.cientifico),'es'))},
+    {t:'🔬 Diagnósticos sin nombre común o sin categoría',d:'Del catálogo de diagnósticos: sin nombre común, o con una categoría que ya no existe. Si no tiene categoría se toma como "Maleza".',items:(DB.malezas||[]).map(m=>{const f=[];if(!m.comun)f.push('nombre común');if(m.incompleto)f.push('nombre científico (lo cargaste desde el campo)');if(m.categoria&&!categoriasDiag().some(c=>c.nombre===m.categoria))f.push('categoría ("'+m.categoria+'" no existe)');return f.length?{k:'mal',o:m,falta:f}:null;}).filter(Boolean).sort((a,b)=>_normS(a.o.cientifico).localeCompare(_normS(b.o.cientifico),'es'))},
     {t:'📝 Pendientes de campo con fecha vencida',d:'Cosas que anotaste para ver en un lote o campo y cuya fecha ya pasó. ✔ Visto o ✕ Ya no hace falta las saca de acá; o cambiale la fecha.',items:(DB.pendientes||[]).filter(q=>!q.borrado&&q.estado==='pendiente'&&q.fechaPara&&q.fechaPara<hoyLocal()).sort((a,b)=>a.fechaPara.localeCompare(b.fechaPara)).map(o=>({k:'pend',o}))},
     {t:'🎥 Videos pendientes',d:'Falta pegar el enlace del video. Si no lo vas a cargar, marcalo ✔ Listo y sale de acá. <button class="btn bs bxs" onclick="event.stopPropagation();vidListoTodos()">✔ Marcar todos como listos</button>',items:(DB.relevamientos||[]).filter(r=>!r.borrado&&(r.adjuntos||[]).some(a=>a.tipo==='vpend'&&!a.resuelto)).map(o=>({k:'vid',o}))}
   ];
@@ -7564,31 +7564,49 @@ function rapDiagSN(v){_rapDiagSN=(_rapDiagSN===v)?'':v;if(v==='no')_rapDiag=[];_
 function rapDiagInt(i,n){if(_rapDiag[i]){_rapDiag[i].densidad=(_rapDiag[i].densidad===n)?'':n;if(_rapDiag[i].densidad==='Alta'&&!_rapProblema){_rapProblema=true;_rapProbPintar();mostrarSnackbar('Intensidad Alta: se marcó como ⚠️ problema','amber');}_rapEstructPintar();_rapPersist();}}
 function rapDiagQuitar(i){_rapDiag.splice(i,1);_rapEstructPintar();_rapPersist();}
 function rapProbTipo(t){const i=_rapProbTipos.indexOf(t);if(i>=0)_rapProbTipos.splice(i,1);else _rapProbTipos.push(t);_rapEstructPintar();_rapPersist();}
+function _rapSugeridos(){
+  const m=new Map();
+  (DB.relevamientos||[]).filter(r=>r.loteId===_rapLote&&!r.borrado&&r.id!==_rapRelevId).forEach(r=>(r.malezas||[]).forEach(x=>{
+    if(!x.nombre)return;const e=m.get(x.nombre)||{nombre:x.nombre,categoria:x.categoria||catDeM(x),n:0,ult:''};
+    e.n++;if((r.fecha||'')>e.ult)e.ult=r.fecha||'';m.set(x.nombre,e);}));
+  return [...m.values()].sort((a,b)=>b.n-a.n||b.ult.localeCompare(a.ult)).slice(0,10);
+}
 function rapDiagPicker(){
   const old=document.getElementById('rap-dpick');if(old)old.remove();
   const d=document.createElement('div');d.id='rap-dpick';
-  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100000;display:flex;align-items:flex-end;justify-content:center';
-  d.innerHTML='<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:14px 14px 0 0;padding:14px;width:100%;max-width:520px;max-height:85vh;display:flex;flex-direction:column"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>🌿 Elegir diagnóstico</strong><button type="button" id="rdp-x" style="border:none;background:none;font-size:20px;cursor:pointer;color:inherit">✕</button></div><input type="text" id="rdp-q" class="fi" placeholder="Buscar por nombre..." autocomplete="off" style="font-size:16px;margin-bottom:8px"><div id="rdp-cat" style="margin-bottom:6px"></div><div id="rdp-l" style="overflow:auto;flex:1"></div></div>';
+  // Se ajusta al área visible: cuando se abre el teclado del celular, la hoja queda ARRIBA y entera sobre el teclado.
+  d.style.cssText='position:fixed;left:0;right:0;top:0;height:100%;background:rgba(0,0,0,.5);z-index:100000;display:flex;align-items:flex-start;justify-content:center';
+  d.innerHTML='<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:0 0 14px 14px;padding:12px;width:100%;max-width:520px;max-height:100%;display:flex;flex-direction:column;box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>🌿 Elegir diagnóstico</strong><button type="button" id="rdp-x" class="btn bp bxs" style="padding:8px 16px;font-size:14px">✔ Listo</button></div><input type="text" id="rdp-q" class="fi" placeholder="Buscar o escribir el nombre..." autocomplete="off" style="font-size:16px;margin-bottom:6px"><div id="rdp-new"></div><div id="rdp-sug"></div><div id="rdp-cat" style="margin-bottom:4px"></div><div id="rdp-l" style="overflow:auto;flex:1;min-height:0"></div></div>';
   document.body.appendChild(d);
+  const vv=window.visualViewport;
+  const ajustar=()=>{if(!vv)return;d.style.height=vv.height+'px';d.style.top=vv.offsetTop+'px';};
+  if(vv){vv.addEventListener('resize',ajustar);vv.addEventListener('scroll',ajustar);ajustar();}
+  const cerrar=()=>{if(vv){vv.removeEventListener('resize',ajustar);vv.removeEventListener('scroll',ajustar);}d.remove();};
+  const sugeridos=_rapSugeridos();
   let cat='';
   const pintar=()=>{
     const q=(document.getElementById('rdp-q').value||'').trim().toLowerCase();
-    document.getElementById('rdp-cat').innerHTML=['Todos'].concat(categoriasDiag().map(c=>c.nombre)).map(n=>{const on=(n==='Todos'&&!cat)||n===cat;return `<button type="button" data-c="${hEsc(n)}" style="margin:0 5px 5px 0;padding:5px 10px;border-radius:14px;border:1px solid ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:12px;cursor:pointer;font-family:inherit">${n==='Todos'?n:diagIcono(n)+' '+n}</button>`;}).join('');
     const lista=(DB.malezas||[]).filter(m=>!m.borrado&&(!cat||(m.categoria||'Maleza')===cat)&&(!q||(m.cientifico||'').toLowerCase().includes(q)||(m.comun||'').toLowerCase().includes(q))).sort((a,b)=>(a.comun||a.cientifico||'').localeCompare(b.comun||b.cientifico||''));
-    let h=lista.map(m=>{const val=m.comun||m.cientifico;const ya=_rapDiag.some(x=>x.nombre===val);return `<div data-v="${hEsc(val)}" data-c="${hEsc(m.categoria||'Maleza')}" style="padding:10px 6px;border-top:1px solid var(--border);cursor:pointer;${ya?'opacity:.45':''}">${diagIcono(m.categoria||'Maleza')} <strong>${hEsc(m.comun||m.cientifico)}</strong>${m.comun&&m.cientifico?' <span class="muted" style="font-size:12px">'+hEsc(m.cientifico)+'</span>':''}${ya?' ✔':''}</div>`;}).join('');
-    if(q&&!lista.some(m=>(m.comun||m.cientifico||'').toLowerCase()===q)){
-      h+=`<div style="padding:10px 6px;border-top:1px solid var(--border)"><div style="font-size:12px;margin-bottom:6px">¿No está? Crear «<strong>${hEsc(q)}</strong>» como:</div>`+categoriasDiag().map(c=>`<button type="button" data-new="${hEsc(c.nombre)}" class="btn bs bxs" style="margin:0 5px 5px 0">${c.icono} ${hEsc(c.nombre)}</button>`).join('')+`<div class="muted" style="font-size:11px">Queda en el catálogo; después en la compu completás los datos.</div></div>`;
-    }
-    document.getElementById('rdp-l').innerHTML=h||'<div class="muted" style="padding:10px">Sin resultados</div>';
+    // Crear nuevo: arriba, pegado al buscador (no queda tapado por el teclado)
+    document.getElementById('rdp-new').innerHTML=(q&&!lista.some(m=>(m.comun||m.cientifico||'').toLowerCase()===q))
+      ?`<div style="background:var(--accent-bg);border-radius:8px;padding:8px;margin-bottom:6px"><div style="font-size:12px;margin-bottom:5px">¿No está? Crear «<strong>${hEsc(q)}</strong>» como:</div>`+categoriasDiag().map(c=>`<button type="button" data-new="${hEsc(c.nombre)}" class="btn bs bxs" style="margin:0 5px 4px 0">${c.icono} ${hEsc(c.nombre)}</button>`).join('')+`<div class="muted" style="font-size:11px">Queda en el catálogo y en Para revisar para completar el nombre científico.</div></div>`:'';
+    const sug=sugeridos.filter(x=>!_rapDiag.some(y=>y.nombre===x.nombre));
+    document.getElementById('rdp-sug').innerHTML=(!q&&sug.length)?`<div style="font-size:12px;font-weight:700;margin:2px 0 5px">⭐ Ya registrados en este lote</div><div style="margin-bottom:6px">`+sug.map(x=>`<button type="button" data-sug="${hEsc(x.nombre)}" data-c="${hEsc(x.categoria)}" style="margin:0 6px 6px 0;padding:8px 11px;border-radius:16px;border:1px solid var(--accent);background:var(--card);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit">${diagIcono(x.categoria)} ${hEsc(x.nombre)}${x.n>1?' ×'+x.n:''}</button>`).join('')+`</div>`:'';
+    document.getElementById('rdp-cat').innerHTML=['Todos'].concat(categoriasDiag().map(c=>c.nombre)).map(n=>{const on=(n==='Todos'&&!cat)||n===cat;return `<button type="button" data-cat="${hEsc(n)}" style="margin:0 5px 5px 0;padding:5px 10px;border-radius:14px;border:1px solid ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:12px;cursor:pointer;font-family:inherit">${n==='Todos'?n:diagIcono(n)+' '+n}</button>`;}).join('');
+    document.getElementById('rdp-l').innerHTML=lista.map(m=>{const val=m.comun||m.cientifico;const ya=_rapDiag.some(x=>x.nombre===val);return `<div data-v="${hEsc(val)}" data-c="${hEsc(m.categoria||'Maleza')}" style="padding:10px 6px;border-top:1px solid var(--border);cursor:pointer;${ya?'opacity:.45':''}">${diagIcono(m.categoria||'Maleza')} <strong>${hEsc(m.comun||m.cientifico)}</strong>${m.comun&&m.cientifico&&m.comun!==m.cientifico?' <span class="muted" style="font-size:12px">'+hEsc(m.cientifico)+'</span>':''}${ya?' ✔':''}</div>`;}).join('')||'<div class="muted" style="padding:10px">Sin resultados</div>';
   };
-  const agregar=(nombre,categoria)=>{if(!_rapDiag.some(x=>x.nombre===nombre))_rapDiag.push({nombre,categoria,densidad:'',estadio:'',nota:''});d.remove();_rapEstructPintar();_rapPersist();};
+  // Se puede sumar varios seguidos: la hoja queda abierta hasta tocar "Listo"
+  const agregar=(nombre,categoria)=>{if(!_rapDiag.some(x=>x.nombre===nombre)){_rapDiag.push({nombre,categoria,densidad:'',estadio:'',nota:''});_rapEstructPintar();_rapPersist();}pintar();};
   d.addEventListener('click',e=>{
-    if(e.target.id==='rdp-x'||e.target===d){d.remove();return;}
-    const b=e.target.closest('button[data-c]');if(b){cat=b.dataset.c==='Todos'?'':b.dataset.c;pintar();return;}
+    if(e.target.id==='rdp-x'||e.target===d){cerrar();return;}
+    const b=e.target.closest('button[data-cat]');if(b){cat=b.dataset.cat==='Todos'?'':b.dataset.cat;pintar();return;}
+    const sg=e.target.closest('button[data-sug]');if(sg){agregar(sg.dataset.sug,sg.dataset.c);return;}
     const n=e.target.closest('button[data-new]');
     if(n){const nom=document.getElementById('rdp-q').value.trim();if(!nom)return;const c=n.dataset.new;
       const nombre=nom.charAt(0).toUpperCase()+nom.slice(1);
-      DB.malezas.push({id:uid(),cientifico:nombre,comun:'',categoria:c,dificil:false});save();agregar(nombre,c);return;}
+      if(!DB.malezas.some(m=>(m.comun||m.cientifico||'').toLowerCase()===nombre.toLowerCase())){
+        DB.malezas.push({id:uid(),cientifico:nombre,comun:nombre,categoria:c,dificil:false,incompleto:true});save();}
+      document.getElementById('rdp-q').value='';agregar(nombre,c);mostrarSnackbar('✔ «'+nombre+'» agregado al catálogo (después completás el nombre científico)','green');return;}
     const it=e.target.closest('[data-v]');if(it)agregar(it.dataset.v,it.dataset.c);
   });
   document.getElementById('rdp-q').addEventListener('input',pintar);
