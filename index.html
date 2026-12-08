@@ -422,6 +422,8 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 #page-rapido .btn{justify-content:center;text-align:center;line-height:1.2}
 #page-rapido label.btn,#page-rapido button.btn{display:flex;align-items:center;justify-content:center;gap:6px}
 #act-m-body td.ph,#act-m-body td.rf{overflow:visible}
+/* La columna de acciones (editar, etc.) queda fija a la derecha: se ve siempre aunque la tabla sea más ancha que la pantalla */
+#act-m-body table th:last-child,#act-m-body table td:last-child,#relev-body table th:last-child,#relev-body table td:last-child{position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-8px 0 8px -8px rgba(0,0,0,.3)}
 .ctxbar{padding:7px 16px;font-size:13px;border-bottom:1px solid var(--border);border-left:5px solid var(--accent);background:var(--accent-bg);line-height:1.35}.ctxbar b{font-size:14px}.ctxbar .cx{opacity:.7}
 .vdup{float:right;margin-left:4px;opacity:.35;font-size:11px;cursor:pointer}.vchip:hover .vdup{opacity:1}
 .vchip.c-venc .vd{color:var(--red);font-weight:700;opacity:1;}
@@ -443,7 +445,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v254</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v255</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -14907,13 +14909,16 @@ function renderMalezas(){
   ):null;
   const fuente=relevsMatch||DB.relevamientos;
 
+  // Nombres de diagnóstico que alguna vez se usaron en un relevamiento (para no esconder los recién creados, sin uso todavía)
+  const _usados=new Set();DB.relevamientos.forEach(r=>{if(!r.borrado)(r.malezas||[]).forEach(x=>{if(x.nombre)_usados.add(x.nombre);});});
+  const _soloCamp=!fClis.length&&!fCampos.length&&!fLotes.length;
   const lista=DB.malezas.filter(m=>{
     if(soloDificil&&!m.dificil)return false;
     if(fcat&&(m.categoria||'Maleza')!==fcat)return false;
     if(q&&!m.cientifico.toLowerCase().includes(q)&&!(m.comun||'').toLowerCase().includes(q))return false;
     if(relevsMatch){
       const nom=m.comun||m.cientifico;
-      if(!relevsMatch.some(r=>(r.malezas||[]).some(x=>x.nombre===nom)))return false;
+      if(!relevsMatch.some(r=>(r.malezas||[]).some(x=>x.nombre===nom))&&!(_soloCamp&&!_usados.has(nom)))return false;
     }
     return true;
   });
@@ -14934,7 +14939,7 @@ function renderMalezas(){
         <td><a href="#" onclick="event.preventDefault();navTo('diagnostico',{malId:'${m.id}'})" style="color:var(--accent);font-weight:500"><em>${m.cientifico}</em></a>${m.dificil?' <span class="mal-dificil" title="Maleza difícil/problemática">⚠️</span>':''}</td>
         <td>${m.comun||'—'}${m.dificil?' <span style="font-size:10px;color:#f44336">(difícil)</span>':''}</td>
         <td><span class="mal-pill">${diagIcono(cat)} ${cat}</span>${m.umbral?` <span class="badge bg-amber" style="font-size:9px" title="Aplicar desde este % de incidencia">🎯 ${m.umbral}%</span>`:''}</td>
-        <td style="font-size:11px">${lotesUnicos.size?`<span class="badge bg-green">${haTotal.toFixed(1)} ha</span> <span class="muted">en ${lotesUnicos.size} lote(s)</span>`:'<span class="muted">—</span>'}</td>
+        <td style="font-size:11px">${lotesUnicos.size?`<span class="badge bg-green">${haTotal.toFixed(1)} ha</span> <span class="muted">en ${lotesUnicos.size} lote(s)</span>`:(!_usados.has(nom)?'<span class="badge bg-amber" style="font-size:9px">nuevo · sin uso todavía</span>':'<span class="muted">—</span>')}</td>
         <td class="rf ph">
           <button class="${m.dificil?'btn bd':'btn bs'} bxs" onclick="toggleMalezaDificil('${m.id}')" title="${m.dificil?'Quitar marca difícil':'Marcar como difícil'}">⚠️</button>
           <button class="btn bs bxs" onclick="openModalMaleza('${m.id}')">✏️</button>
