@@ -443,7 +443,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v251</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v253</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -926,6 +926,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
         </div>
         <div id="rap-carga" style="display:none">
           <div id="rap-cab" style="background:var(--accent-bg);border:1px solid var(--accent);border-radius:var(--rl);padding:12px 14px;margin-bottom:12px"></div>
+          <div id="rap-estruct" style="border:1px solid var(--border);border-radius:var(--rl);padding:10px 12px;margin-bottom:12px;background:var(--card)"></div>
           <div style="display:flex;gap:10px;margin-bottom:10px">
             <label class="btn bp" style="flex:1;margin:0;padding:22px 6px;font-size:17px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center;cursor:pointer"><span style="font-size:30px">📷</span>Sacar foto<input type="file" accept="image/*" capture="environment" style="display:none" onchange="adjFotosElegidas(this)"></label>
             <button type="button" id="rap-rec" class="btn bp" onclick="adjGrabarToggle()" style="flex:1;padding:22px 6px;font-size:17px;display:flex;flex-direction:column;gap:4px;align-items:center"><span style="font-size:30px">🎙️</span>Grabar audio</button>
@@ -935,6 +936,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
             <label class="btn bs" style="flex:1;margin:0;padding:14px 6px;font-size:15px;text-align:center;cursor:pointer">🖼 Fotos de la galería<input type="file" accept="image/*" multiple style="display:none" onchange="adjFotosElegidas(this)"></label>
           </div>
           <button type="button" id="rap-prob" class="btn bs" onclick="rapProblemaToggle()" style="width:100%;padding:14px;font-size:16px;margin-bottom:10px;border:2px solid var(--red);color:var(--red);font-weight:700">⚠️ Problema detectado</button>
+          <div id="rap-prob-tipo" style="margin-bottom:10px"></div>
           <div id="rap-pend" class="pend-box" style="margin-bottom:10px"></div>
           <div id="rap-adj" style="margin-bottom:10px"></div>
           <textarea id="rap-obs" class="fi" rows="2" placeholder="Nota escrita (opcional)" oninput="_rapPersistDeb()" style="font-size:15px;margin-bottom:6px"></textarea>
@@ -3322,7 +3324,7 @@ function revisarSecciones(){
   const RAP=o=>({k:'rap',o});
   const venc=tareasVencidas().map(x=>({...x,extra:`vencía el ${x.lim} · hace ${_vencDias(x.lim)} días`}));
   return [
-    {t:'📱 Relevamientos rápidos para completar',d:'Los cargaste desde el celu con foto/audio/video. Mirá las fotos y escuchá el audio. Si está todo bien, ✔ Aceptar y queda como relevamiento hecho. Si hay que cargar algo, ✏️ Completar. Los marcados con ⚠️ son problemas: creá el seguimiento.',items:(DB.relevamientos||[]).filter(r=>!r.borrado&&r.rapidoPendiente).sort((a,b)=>(b.problema?1:0)-(a.problema?1:0)||(a.createdAt||0)-(b.createdAt||0)).map(RAP)},
+    {t:'📱 Relevamientos rápidos para completar',d:'Los cargaste desde el celu con foto/audio/video. Mirá las fotos y escuchá el audio. Los que no tienen problema ni diagnóstico se cierran solos al terminarlos. Los 🌿 con diagnóstico: ✔ Aceptar si no hay que hacer nada. Si hay que cargar algo, ✏️ Completar. Los marcados con ⚠️ son problemas: creá el seguimiento.',items:(DB.relevamientos||[]).filter(r=>!r.borrado&&r.rapidoPendiente).sort((a,b)=>(b.problema?1:0)-(a.problema?1:0)||(a.createdAt||0)-(b.createdAt||0)).map(RAP)},
     {t:'🔴 Tareas vencidas',d:'Su fecha límite ya pasó y siguen pendientes.',items:venc},
     {t:'👤 Sin responsable',d:'Pendientes que no tienen a nadie asignado.',items:acts.filter(a=>!a.responsable).map(A).concat(progs.filter(r=>!r.responsable).map(R))},
     {t:'📅 Pendientes sin fecha límite',d:'Sin fecha límite nunca aparecen como vencidas.',items:acts.filter(a=>!a.fechaFin).map(A).concat(progs.filter(r=>!r.fechaLimite).map(R))},
@@ -3360,7 +3362,7 @@ function renderRevisar(){
       if(it.k==='prod'){const pr=it.o;return `<div onclick="openModalProducto('${pr.id}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>${hEsc(pr.nombre)}</strong> <span class="muted">${hEsc(pr.tipo||'')}</span></span><span style="display:flex;gap:8px;align-items:center"><span class="muted" style="font-size:11px">falta: ${it.falta.join(', ')}</span><button class="btn bd bxs" title="Eliminar esta solución" onclick="event.stopPropagation();revEliminarProd('${pr.id}')">🗑️</button></span></div>`;}
       if(it.k==='mal'){const m=it.o;return `<div onclick="openModalMaleza('${m.id}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>${hEsc(m.cientifico||'(sin nombre)')}</strong>${m.comun?' · '+hEsc(m.comun):''}</span><span class="muted" style="font-size:11px">falta: ${it.falta.join(', ')}</span></div>`;}
       if(it.k==='lcult'){const l=it.o;const opts=(DB.cultivos||[]).filter(c=>!/^barbecho$/i.test(c)).map(c=>`<option value="${hEsc(c)}">${hEsc(c)}</option>`).join('');return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>Lote</strong> · ${_dondeHTML(l,true)}${l.ha?' · '+l.ha+' ha':''}</span><select class="fi" style="max-width:200px;min-height:32px" onchange="revSetCultivo('${l.id}','${hEsc(it.camp)}',this.value)"><option value="">Elegir cultivo...</option>${opts}<option value="__sin__">Sin cultivo (a propósito)</option></select></div>`;}
-      if(it.k==='rap'){const r=it.o;const ad=r.adjuntos||[];const fotos=ad.filter(a=>a.tipo==='foto'),auds=ad.filter(a=>a.tipo==='audio'),vids=ad.filter(a=>a.tipo==='vpend'||a.tipo==='link');const prob=!!r.problema;const fd=rapDiagFalta(r);return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px;${prob?'background:var(--red-bg);border-left:4px solid var(--red)':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><span>${prob?'<strong style="color:var(--red)">⚠️ PROBLEMA DETECTADO</strong> ':''}${fd?'<span class="badge bg-amber" style="font-size:10px" title="Todavía no se cargó ningún diagnóstico (maleza, plaga, enfermedad) ni se confirmó que no hay novedades">🌿 Falta diagnóstico</span>':''}${(prob||fd)?'<br>':''}<strong>📱 ${hEsc(r.corto||'Relevamiento')}</strong> · ${_dondeHTML(r,false)}<br><span class="muted" style="font-size:11px">${r.fecha?r.fecha.slice(8,10)+'/'+r.fecha.slice(5,7):''}${r.cultivo?' · 🌾 '+hEsc(r.cultivo):''}${r.rapidoEnCurso?' · ⏳ quedó sin terminar de cargar':''}</span>${r.obs?'<br><span style="font-size:11px">💬 '+hEsc(r.obs)+'</span>':''}${(r.pendientesVistos||[]).map(v=>'<br><span style="font-size:11px">✔ Visto: '+hEsc(v.texto)+(v.resultado?' → '+hEsc(v.resultado):'')+'</span>'+(v.audioId?' <span id="adj-au-'+v.audioId+'"><button type="button" class="btn bs bxs" onclick="event.stopPropagation();adjEscuchar(\''+v.audioId+'\')">▶ '+_fmtSeg(v.audioDur)+'</button></span>':'')).join('')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${prob?`<button class="btn bp bxs" onclick="event.stopPropagation();rapSeguimiento('${r.id}')">➕ Crear seguimiento</button>`:''}<button class="btn bs bxs" onclick="event.stopPropagation();openModalRelev('${r.id}')">✏️ Completar</button><button class="btn ${prob?'bs':'bp'} bxs" onclick="event.stopPropagation();rapListo('${r.id}')" title="Lo vi y está todo bien: queda como relevamiento hecho">✔ Aceptar</button></span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">${fotos.map(a=>`<img data-rvth="${a.id}" onclick="event.stopPropagation();adjVer('${a.id}')" alt="foto" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:zoom-in;background:var(--bg2)">`).join('')}${auds.map(a=>`<span style="display:inline-flex;gap:3px;align-items:center"><span id="adj-au-${a.id}"><button type="button" class="btn bs bxs" onclick="event.stopPropagation();adjEscuchar('${a.id}')">▶ ${_fmtSeg(a.dur)}</button></span><button type="button" class="btn bs bxs" title="Abrir en otra pestaña (para descargar)" onclick="event.stopPropagation();adjAudioAbrir('${a.id}')">↗</button></span>`).join('')}${vids.map(a=>`<span class="muted" style="font-size:11px">🎬 ${hEsc(a.ref||a.nombre||'video')}</span>`).join('')}${(!fotos.length&&!auds.length&&!vids.length)?'<span class="muted">sin adjuntos</span>':''}</div></div>`;}
+      if(it.k==='rap'){const r=it.o;const ad=r.adjuntos||[];const fotos=ad.filter(a=>a.tipo==='foto'),auds=ad.filter(a=>a.tipo==='audio'),vids=ad.filter(a=>a.tipo==='vpend'||a.tipo==='link');const prob=!!r.problema;const fd=rapDiagFalta(r);return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px;${prob?'background:var(--red-bg);border-left:4px solid var(--red)':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><span>${prob?'<strong style="color:var(--red)">⚠️ PROBLEMA DETECTADO'+((r.problemaTipos||[]).length?': '+hEsc(r.problemaTipos.join(', ')):'')+'</strong> ':''}${(!prob&&!fd&&(r.malezas||[]).length)?'<span class="badge bg-green" style="font-size:10px">🌿 Con diagnóstico</span> ':''}${fd?'<span class="badge bg-amber" style="font-size:10px" title="Todavía no se cargó ningún diagnóstico (maleza, plaga, enfermedad) ni se confirmó que no hay novedades">🌿 Falta diagnóstico</span>':''}${(prob||fd||(r.malezas||[]).length)?'<br>':''}<strong>📱 ${hEsc(r.corto||'Relevamiento')}</strong> · ${_dondeHTML(r,false)}<br><span class="muted" style="font-size:11px">${r.fecha?r.fecha.slice(8,10)+'/'+r.fecha.slice(5,7):''}${r.cultivo?' · 🌾 '+hEsc(r.cultivo):''}${r.estadioCultivo?' · 🌱 '+hEsc(r.estadioCultivo):''}${r.rapidoEnCurso?' · ⏳ quedó sin terminar de cargar':''}</span>${r.obs?'<br><span style="font-size:11px">💬 '+hEsc(r.obs)+'</span>':''}${(r.malezas||[]).length?'<br><span style="font-size:11px">'+r.malezas.map(m=>diagIcono(m.categoria)+' '+hEsc(m.nombre)+(m.densidad?' ('+hEsc(m.densidad)+')':'')).join(' · ')+'</span>':''}${(r.pendientesVistos||[]).map(v=>'<br><span style="font-size:11px">✔ Visto: '+hEsc(v.texto)+(v.resultado?' → '+hEsc(v.resultado):'')+'</span>'+(v.audioId?' <span id="adj-au-'+v.audioId+'"><button type="button" class="btn bs bxs" onclick="event.stopPropagation();adjEscuchar(\''+v.audioId+'\')">▶ '+_fmtSeg(v.audioDur)+'</button></span>':'')).join('')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${prob?`<button class="btn bp bxs" onclick="event.stopPropagation();rapSeguimiento('${r.id}')">➕ Crear seguimiento</button>`:''}<button class="btn bs bxs" onclick="event.stopPropagation();openModalRelev('${r.id}')">✏️ Completar</button><button class="btn ${prob?'bs':'bp'} bxs" onclick="event.stopPropagation();rapListo('${r.id}')" title="Lo vi y está todo bien: queda como relevamiento hecho">✔ Aceptar</button></span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">${fotos.map(a=>`<img data-rvth="${a.id}" onclick="event.stopPropagation();adjVer('${a.id}')" alt="foto" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:zoom-in;background:var(--bg2)">`).join('')}${auds.map(a=>`<span style="display:inline-flex;gap:3px;align-items:center"><span id="adj-au-${a.id}"><button type="button" class="btn bs bxs" onclick="event.stopPropagation();adjEscuchar('${a.id}')">▶ ${_fmtSeg(a.dur)}</button></span><button type="button" class="btn bs bxs" title="Abrir en otra pestaña (para descargar)" onclick="event.stopPropagation();adjAudioAbrir('${a.id}')">↗</button></span>`).join('')}${vids.map(a=>`<span class="muted" style="font-size:11px">🎬 ${hEsc(a.ref||a.nombre||'video')}</span>`).join('')}${(!fotos.length&&!auds.length&&!vids.length)?'<span class="muted">sin adjuntos</span>':''}</div></div>`;}
       if(it.k==='pend'){return pendFilaRevisar(it.o);}
       if(it.k==='pusoinfo'){return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;background:var(--accent-bg)"><span>📅 Hay <strong>${it.n}</strong> producto(s) sin definir si los usás todo el año, por temporada o pausados (sin eso no puedo avisarte de sus precios).</span><button type="button" class="btn bp bxs" onclick="prodTempAbrir()">Configurarlos</button></div>`;}
       if(it.k==='pprec'){const pr=it.o;return `<div style="padding:7px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><strong>${hEsc(pr.nombre)}</strong> <span class="muted">${hEsc(pr.tipo||'')}</span><br><span class="muted" style="font-size:11px">actualizado hace ${it.dias} días${pr.uso==='temp'?' · temporada '+MESES_C[(pr.mesDesde||1)-1]+'–'+MESES_C[(pr.mesHasta||1)-1]:''}</span></span><span style="display:flex;gap:6px;align-items:center">USD <input type="number" step="0.01" id="pp-${pr.id}" value="${pr.precio}" class="fi" style="width:80px;padding:4px"><button type="button" class="btn bp bxs" onclick="prodPrecioGuardar('${pr.id}')">Guardar precio</button><button type="button" class="btn bs bxs" onclick="prodPrecioAlDia('${pr.id}')">✔ Al día</button></span></div>`;}
@@ -7483,15 +7485,114 @@ function rapElegirLote(id,resumirId){
   const l=DB.lotes.find(x=>x.id===id);if(!l)return;
   _adjLimpiarHuerfanos();_relevAdj=[];_adjNuevos=[];_adjQuitados=[];_editRelevId=null;
   _rapLote=id;_rapRelevId=null;_rapProblema=false;_pvReset('rap');
+  _rapEst='';_rapDiagSN='';_rapDiag=[];_rapProbTipos=[];
   let obs='';
   const ex=resumirId?DB.relevamientos.find(r=>r.id===resumirId):DB.relevamientos.find(r=>r.rapido&&r.rapidoEnCurso&&r.loteId===id&&!r.borrado);
-  if(ex){_rapRelevId=ex.id;_relevAdj=(ex.adjuntos||[]).map(a=>({...a}));_rapProblema=!!ex.problema;obs=ex.obs||'';(ex.pendientesVistos||[]).forEach(v=>_PV.rap.ids.add(v.id));}
+  if(ex){_rapRelevId=ex.id;_relevAdj=(ex.adjuntos||[]).map(a=>({...a}));_rapProblema=!!ex.problema;obs=ex.obs||'';_rapEst=ex.estadioCultivo||'';_rapDiagSN=ex.diagSN||(ex.sinNovedades?'no':((ex.malezas||[]).length?'si':''));_rapDiag=(ex.malezas||[]).map(m=>({...m}));_rapProbTipos=(ex.problemaTipos||[]).slice();(ex.pendientesVistos||[]).forEach(v=>_PV.rap.ids.add(v.id));}
   const c=DB.campos.find(x=>x.id===l.campoId),k=DB.clientes.find(x=>x.id===l.clienteId),cult=rapCultivo(l);
   document.getElementById('rap-cab').innerHTML=`<div style="font-size:24px;font-weight:800;line-height:1.15">📍 ${hEsc(c?.nombre||'?')}</div><div style="font-size:15px;margin-top:3px">${hEsc(k?.nombre||'?')}</div><div style="font-size:19px;font-weight:700;margin-top:6px">🟩 ${hEsc(l.nombre)}${l.ha?` <span class="muted" style="font-size:13px;font-weight:400">${l.ha} ha</span>`:''}</div><div style="font-size:15px;margin-top:2px">${cult?'🌾 '+hEsc(cult):'<span class="muted">sin cultivo cargado</span>'}</div>`;
   document.getElementById('rap-obs').value=obs;
   document.getElementById('rap-sel').style.display='none';document.getElementById('rap-carga').style.display='';
-  _rapProbPintar();_rapAdjRender();pendRender('rap-pend',{mode:'rap',loteId:id});
+  _rapEstructPintar();_rapProbPintar();_rapAdjRender();pendRender('rap-pend',{mode:'rap',loteId:id});
   const ct=document.querySelector('.content');if(ct)ct.scrollTop=0;
+}
+
+// ══ RÁPIDO ESTRUCTURADO: estadio + diagnóstico Sí/No + tipo de problema ══
+let _rapEst='',_rapDiagSN='',_rapDiag=[],_rapProbTipos=[];
+const RAP_PROB_TIPOS=['Faltante de plantas','Granizo','Toxicidad de herbicida','Helada','Anegamiento / sequía','Otro'];
+// BORRADOR: qué mirar en cada estadio, por tipo de cultivo (para que Mariano lo corrija).
+const RAP_ESTADIOS={
+ fina:{n:'Zadoks',l:[
+  ['Emergencia–2 hojas (Z10-12)','Stand logrado y plantas/m²; babosas, orugas cortadoras; malezas de nacimiento temprano.'],
+  ['Macollaje (Z21-29)','Ventana de herbicidas posemergentes: hoja ancha y gramíneas (raigrás, avena guacha); pulgones (virus BYDV en cebada); manchas foliares tempranas.'],
+  ['Inicio de encañazón (Z30-31)','Ojo con herbicidas fuera de estadio (riesgo en encañazón); revisar nacimientos tardíos de malezas; empezar a mirar mancha amarilla y mancha en red; definir N.'],
+  ['Encañazón–hoja bandera (Z32-39)','Sanidad de hojas superiores: mancha amarilla, roya, septoria; decisión de fungicida; pulgón.'],
+  ['Espigazón–floración (Z50-69)','Fusariosis de la espiga si hay lluvias en floración; roya; pulgón de la espiga.'],
+  ['Llenado de grano (Z70-85)','Roya y manchas; chinches; vuelco; pulgón de la espiga.'],
+  ['Madurez (Z87-92)','Humedad, desgrane y vuelco; malezas escapes; plan de cosecha.']]},
+ girasol:{n:'girasol',l:[
+  ['VE–V2','Stand logrado; palomas y pájaros; gusanos de suelo (alambre, cortadoras); babosas; malezas.'],
+  ['V4–V6','Chinches; mildiu en lotes húmedos; manchas foliares en hojas basales; competencia de malezas.'],
+  ['V8–V10 (pre-botón)','Enfermedades de hojas basales (Alternaria); orugas defoliadoras y medidora; fertilidad (boro).'],
+  ['R1–R3 (botón)','Chinches y orugas en botón; humedad y podredumbres (Sclerotinia).'],
+  ['R4–R6 (floración)','Sclerotinia del capítulo; enfermedades; pájaros.'],
+  ['R7–R9 (llenado–madurez)','Plagas del capítulo; palomas; vuelco; humedad y desecación; plan de cosecha.']]},
+ maiz:{n:'maíz',l:[
+  ['VE–V3','Stand logrado; cortadoras, gusano blanco y alambre; babosas; malezas.'],
+  ['V4–V8','Cogollero y orugas; competencia crítica de malezas; deficiencia de N o S; herbicidas según estadio.'],
+  ['V10–VT','Definición de rinde: estrés hídrico; cogollero tardío; enfermedades foliares.'],
+  ['R1–R3 (floración–lechoso)','Roya, tizón; barrenador; pulgón; estrés hídrico.'],
+  ['R4–R6 (pastoso–madurez)','Podredumbre de tallo y espiga; vuelco; barrenador; humedad para cosecha.']]},
+ soja:{n:'soja',l:[
+  ['VE–VC','Stand logrado; babosas, cortadoras, tucuras; malezas resistentes.'],
+  ['V1–V4','Malezas (competencia temprana); orugas defoliadoras; trips; nodulación.'],
+  ['V5–R2','Orugas medidoras y defoliadoras; chinches; mancha ojo de rana; cierre de entresurco.'],
+  ['R3–R4','Chinches y orugas contra umbral; enfermedades de fin de ciclo; fungicida.'],
+  ['R5–R6','Chinches en vainas y granos; defoliación crítica; enfermedades de fin de ciclo.'],
+  ['R7–R8','Chinches; desgrane; malezas escapes; plan de cosecha.']]},
+ otro:{n:'cultivo',l:[
+  ['Implantación','Stand logrado; plagas de suelo; malezas.'],['Vegetativo','Malezas; plagas; enfermedades.'],
+  ['Reproductivo','Estrés; plagas y enfermedades.'],['Llenado','Plagas; enfermedades; humedad.'],['Madurez','Plan de cosecha; malezas escapes.']]}
+};
+function _rapCat(){const l=DB.lotes.find(x=>x.id===_rapLote);return l?_cultCat(rapCultivo(l)):null;}
+function _rapEstructPintar(){
+  const box=document.getElementById('rap-estruct');if(!box)return;
+  const cat=_rapCat();const chip=(on,txt,fn,extra)=>`<button type="button" onclick="${fn}" style="margin:0 6px 6px 0;padding:9px 12px;border-radius:18px;border:1px solid ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:14px;cursor:pointer;font-family:inherit;${extra||''}">${txt}</button>`;
+  let h='';
+  if(cat){
+    const def=RAP_ESTADIOS[cat]||RAP_ESTADIOS.otro;
+    h+=`<div style="font-size:13px;font-weight:700;margin-bottom:6px">🌱 Estadio del cultivo <span style="color:var(--red);font-weight:600">· obligatorio</span></div><div>`
+      +def.l.map((e,i)=>chip(_rapEst===e[0],hEsc(e[0]),`rapEstadioSet(${i})`)).join('')+`</div>`;
+    const sel=def.l.find(e=>e[0]===_rapEst);
+    if(sel)h+=`<div style="background:var(--accent-bg);border-radius:8px;padding:8px 10px;font-size:12px;margin:2px 0 10px">👀 <strong>Qué mirar:</strong> ${hEsc(sel[1])}</div>`;
+    else h+='<div style="height:6px"></div>';
+  }
+  h+=`<div style="font-size:13px;font-weight:700;margin-bottom:6px">🌿 ¿Ves malezas, plagas o enfermedades?${cat?' <span style="color:var(--red);font-weight:600">· obligatorio</span>':''}</div><div>`
+    +chip(_rapDiagSN==='si','Sí','rapDiagSN(\'si\')')+chip(_rapDiagSN==='no','No, sin novedades','rapDiagSN(\'no\')')+`</div>`;
+  if(_rapDiagSN==='si'){
+    h+=_rapDiag.map((d,i)=>`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--border)"><span style="flex:1;min-width:120px;font-size:14px;font-weight:600">${diagIcono(d.categoria)} ${hEsc(d.nombre)}</span>`
+      +['Baja','Media','Alta'].map(n=>`<button type="button" onclick="rapDiagInt(${i},'${n}')" style="padding:6px 10px;border-radius:14px;border:1px solid ${d.densidad===n?'var(--accent)':'var(--border)'};background:${d.densidad===n?'var(--accent)':'var(--card)'};color:${d.densidad===n?'#fff':'var(--text)'};font-size:12px;cursor:pointer;font-family:inherit">${n}</button>`).join('')
+      +`<button type="button" onclick="rapDiagQuitar(${i})" style="border:none;background:none;font-size:16px;cursor:pointer;color:var(--red)">✕</button></div>`).join('')
+      +`<button type="button" class="btn bp" onclick="rapDiagPicker()" style="width:100%;margin-top:8px;padding:11px">➕ Agregar diagnóstico</button>`;
+  }
+  box.innerHTML=h;
+  const pt=document.getElementById('rap-prob-tipo');
+  if(pt){pt.innerHTML=_rapProblema?`<div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--red)">¿Qué tipo de problema? (podés marcar varios)</div>`+RAP_PROB_TIPOS.map(t=>{const on=_rapProbTipos.includes(t);return `<button type="button" onclick="rapProbTipo('${t}')" style="margin:0 6px 6px 0;padding:8px 11px;border-radius:16px;border:1px solid ${on?'var(--red)':'var(--border)'};background:${on?'var(--red)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:13px;cursor:pointer;font-family:inherit">${t}</button>`;}).join(''):'';}
+}
+function rapEstadioSet(i){const def=RAP_ESTADIOS[_rapCat()]||RAP_ESTADIOS.otro;const v=def.l[i][0];_rapEst=(_rapEst===v)?'':v;_rapEstructPintar();_rapPersist();}
+function rapDiagSN(v){_rapDiagSN=(_rapDiagSN===v)?'':v;if(v==='no')_rapDiag=[];_rapEstructPintar();_rapPersist();if(v==='si'&&_rapDiagSN==='si'&&!_rapDiag.length)rapDiagPicker();}
+function rapDiagInt(i,n){if(_rapDiag[i]){_rapDiag[i].densidad=(_rapDiag[i].densidad===n)?'':n;if(_rapDiag[i].densidad==='Alta'&&!_rapProblema){_rapProblema=true;_rapProbPintar();mostrarSnackbar('Intensidad Alta: se marcó como ⚠️ problema','amber');}_rapEstructPintar();_rapPersist();}}
+function rapDiagQuitar(i){_rapDiag.splice(i,1);_rapEstructPintar();_rapPersist();}
+function rapProbTipo(t){const i=_rapProbTipos.indexOf(t);if(i>=0)_rapProbTipos.splice(i,1);else _rapProbTipos.push(t);_rapEstructPintar();_rapPersist();}
+function rapDiagPicker(){
+  const old=document.getElementById('rap-dpick');if(old)old.remove();
+  const d=document.createElement('div');d.id='rap-dpick';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100000;display:flex;align-items:flex-end;justify-content:center';
+  d.innerHTML='<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:14px 14px 0 0;padding:14px;width:100%;max-width:520px;max-height:85vh;display:flex;flex-direction:column"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>🌿 Elegir diagnóstico</strong><button type="button" id="rdp-x" style="border:none;background:none;font-size:20px;cursor:pointer;color:inherit">✕</button></div><input type="text" id="rdp-q" class="fi" placeholder="Buscar por nombre..." autocomplete="off" style="font-size:16px;margin-bottom:8px"><div id="rdp-cat" style="margin-bottom:6px"></div><div id="rdp-l" style="overflow:auto;flex:1"></div></div>';
+  document.body.appendChild(d);
+  let cat='';
+  const pintar=()=>{
+    const q=(document.getElementById('rdp-q').value||'').trim().toLowerCase();
+    document.getElementById('rdp-cat').innerHTML=['Todos'].concat(categoriasDiag().map(c=>c.nombre)).map(n=>{const on=(n==='Todos'&&!cat)||n===cat;return `<button type="button" data-c="${hEsc(n)}" style="margin:0 5px 5px 0;padding:5px 10px;border-radius:14px;border:1px solid ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:12px;cursor:pointer;font-family:inherit">${n==='Todos'?n:diagIcono(n)+' '+n}</button>`;}).join('');
+    const lista=(DB.malezas||[]).filter(m=>!m.borrado&&(!cat||(m.categoria||'Maleza')===cat)&&(!q||(m.cientifico||'').toLowerCase().includes(q)||(m.comun||'').toLowerCase().includes(q))).sort((a,b)=>(a.comun||a.cientifico||'').localeCompare(b.comun||b.cientifico||''));
+    let h=lista.map(m=>{const val=m.comun||m.cientifico;const ya=_rapDiag.some(x=>x.nombre===val);return `<div data-v="${hEsc(val)}" data-c="${hEsc(m.categoria||'Maleza')}" style="padding:10px 6px;border-top:1px solid var(--border);cursor:pointer;${ya?'opacity:.45':''}">${diagIcono(m.categoria||'Maleza')} <strong>${hEsc(m.comun||m.cientifico)}</strong>${m.comun&&m.cientifico?' <span class="muted" style="font-size:12px">'+hEsc(m.cientifico)+'</span>':''}${ya?' ✔':''}</div>`;}).join('');
+    if(q&&!lista.some(m=>(m.comun||m.cientifico||'').toLowerCase()===q)){
+      h+=`<div style="padding:10px 6px;border-top:1px solid var(--border)"><div style="font-size:12px;margin-bottom:6px">¿No está? Crear «<strong>${hEsc(q)}</strong>» como:</div>`+categoriasDiag().map(c=>`<button type="button" data-new="${hEsc(c.nombre)}" class="btn bs bxs" style="margin:0 5px 5px 0">${c.icono} ${hEsc(c.nombre)}</button>`).join('')+`<div class="muted" style="font-size:11px">Queda en el catálogo; después en la compu completás los datos.</div></div>`;
+    }
+    document.getElementById('rdp-l').innerHTML=h||'<div class="muted" style="padding:10px">Sin resultados</div>';
+  };
+  const agregar=(nombre,categoria)=>{if(!_rapDiag.some(x=>x.nombre===nombre))_rapDiag.push({nombre,categoria,densidad:'',estadio:'',nota:''});d.remove();_rapEstructPintar();_rapPersist();};
+  d.addEventListener('click',e=>{
+    if(e.target.id==='rdp-x'||e.target===d){d.remove();return;}
+    const b=e.target.closest('button[data-c]');if(b){cat=b.dataset.c==='Todos'?'':b.dataset.c;pintar();return;}
+    const n=e.target.closest('button[data-new]');
+    if(n){const nom=document.getElementById('rdp-q').value.trim();if(!nom)return;const c=n.dataset.new;
+      const nombre=nom.charAt(0).toUpperCase()+nom.slice(1);
+      DB.malezas.push({id:uid(),cientifico:nombre,comun:'',categoria:c,dificil:false});save();agregar(nombre,c);return;}
+    const it=e.target.closest('[data-v]');if(it)agregar(it.dataset.v,it.dataset.c);
+  });
+  document.getElementById('rdp-q').addEventListener('input',pintar);
+  pintar();setTimeout(()=>{try{document.getElementById('rdp-q').focus();}catch(e){}},100);
 }
 function _rapProbPintar(){
   const b=document.getElementById('rap-prob');if(!b)return;
@@ -7499,9 +7600,16 @@ function _rapProbPintar(){
   b.textContent=_rapProblema?'⚠️ PROBLEMA MARCADO (tocá para sacarlo)':'⚠️ Problema detectado';
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&document.getElementById('page-rapido')?.classList.contains('active')&&_rapLote){try{_rapPersist();}catch(e){}}});
-function rapProblemaToggle(){_rapProblema=!_rapProblema;_rapProbPintar();_rapPersist();}
+function rapProblemaToggle(){_rapProblema=!_rapProblema;if(!_rapProblema)_rapProbTipos=[];_rapProbPintar();_rapEstructPintar();_rapPersist();}
 function _rapPersistDeb(){clearTimeout(_rapTimer);_rapTimer=setTimeout(_rapPersist,700);}
 // Guarda solo, cada vez que se suma o quita algo (foto, audio, video, nota, problema)
+function _rapAplicar(r){
+  if(_rapEst)r.estadioCultivo=_rapEst;else delete r.estadioCultivo;
+  if(_rapDiagSN)r.diagSN=_rapDiagSN;else delete r.diagSN;
+  r.malezas=_rapDiagSN==='si'?_rapDiag.map(m=>({...m})):[];
+  if(_rapDiagSN==='no')r.sinNovedades=true;else delete r.sinNovedades;
+  if(_rapProbTipos.length&&_rapProblema)r.problemaTipos=_rapProbTipos.slice();else delete r.problemaTipos;
+}
 function _rapPersist(){
   clearTimeout(_rapTimer);
   if(!_rapLote)return;
@@ -7511,15 +7619,17 @@ function _rapPersist(){
   if(r){
     r.adjuntos=_relevAdj.map(a=>({...a}));r.obs=obs;
     if(_rapProblema)r.problema=true;else delete r.problema;
+    _rapAplicar(r);
     {const sn=_pvSnap('rap');if(sn.length)r.pendientesVistos=sn;else delete r.pendientesVistos;}
   }else{
-    if(!_relevAdj.length&&!obs&&!_rapProblema&&!_PV.rap.ids.size)return;
+    if(!_relevAdj.length&&!obs&&!_rapProblema&&!_PV.rap.ids.size&&!_rapEst&&!_rapDiagSN)return;
     const c=DB.campos.find(x=>x.id===l.campoId),k=DB.clientes.find(x=>x.id===l.clienteId),camp=getCampanaActiva();
     r={id:uid(),fecha:hoyLocal(),fechaInicio:null,fechaLimite:null,campaña:camp,cultivo:rapCultivo(l),
       clienteId:l.clienteId,campoId:l.campoId,loteId:l.id,clienteNombre:k?.nombre||'',campoNombre:c?.nombre||'',loteNombre:l.nombre||'',loteHa:l.ha||0,
       malezas:[],productos:[],obs,adjuntos:_relevAdj.map(a=>({...a})),estado:'Relevado',borradorTs:null,
       createdAt:Date.now(),corto:nextRelevCodigo(),rapido:true,rapidoPendiente:true,rapidoEnCurso:true};
     if(_rapProblema)r.problema=true;
+    _rapAplicar(r);
     {const sn=_pvSnap('rap');if(sn.length)r.pendientesVistos=sn;}
     DB.relevamientos.push(r);_rapRelevId=r.id;
     const pend=(DB.actividades||[]).filter(a=>a.loteId===l.id&&!a.borrado&&a.tipo==='Relevamiento'&&estadoDe(a)==='Pendiente'&&!a.relevId).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
@@ -7531,14 +7641,22 @@ function _rapPersist(){
 }
 function rapTerminar(){
   if(_rec||(typeof _prec!=='undefined'&&_prec)){mostrarSnackbar('Primero parás la grabación de audio (⏹)','amber');return;}
+  {const cat=_rapCat();
+   if(cat&&!_rapEst){mostrarSnackbar('Falta elegir el estadio del cultivo','amber');return;}
+   if(cat&&!_rapDiagSN){mostrarSnackbar('Falta responder: ¿ves malezas, plagas o enfermedades? (Sí / No)','amber');return;}
+   if(_rapDiagSN==='si'&&!_rapDiag.length){mostrarSnackbar('Marcaste Sí: agregá al menos un diagnóstico, o poné No','amber');return;}
+   if(_rapProblema&&!_rapProbTipos.length&&!_rapDiag.some(d=>d.densidad==='Alta')){mostrarSnackbar('Elegí qué tipo de problema es','amber');return;}}
   _rapPersist();
   const r=_rapRelevId?DB.relevamientos.find(x=>x.id===_rapRelevId):null;
-  if(r){delete r.rapidoEnCurso;save();}
+  let cerrado=false;
+  if(r){delete r.rapidoEnCurso;
+    if(!r.problema&&r.diagSN==='no'){r.rapidoPendiente=false;r.rapidoCompletadoTs=Date.now();cerrado=true;}
+    save();}
   _relevAdj=[];_adjNuevos=[];_adjQuitados=[];_rapLote=null;_rapRelevId=null;_rapProblema=false;_pvReset('rap');
   try{refrescarVistasActividad();}catch(e){}
   document.getElementById('rap-q').value='';
   rapMostrarSel();
-  mostrarSnackbar(r?'✅ Guardado. Queda en "Para revisar" para aceptarlo en la compu.':'No cargaste nada en ese lote.',r?'green':'amber');
+  mostrarSnackbar(cerrado?'✅ Guardado y cerrado: sin novedades ni problema.':(r?'✅ Guardado. Queda en "Para revisar" para aceptarlo en la compu.':'No cargaste nada en ese lote.'),r?'green':'amber');
 }
 function rapDescartar(){
   const r=_rapRelevId?DB.relevamientos.find(x=>x.id===_rapRelevId):null;
@@ -9722,7 +9840,8 @@ function saveRelev(){
     corto:_editRelevId?(DB.relevamientos.find(r=>r.id===_editRelevId)?.corto||nextRelevCodigo()):nextRelevCodigo(),
     borradorTs:null,
   };
-  if(_editRelevId){const _o=DB.relevamientos.find(r=>r.id===_editRelevId);if(_o&&_o.rapidoPendiente){objBase.rapidoPendiente=false;objBase.rapidoCompletadoTs=Date.now();}}
+  if(_editRelevId){const _o=DB.relevamientos.find(r=>r.id===_editRelevId);if(_o&&_o.rapidoPendiente){objBase.rapidoPendiente=false;objBase.rapidoCompletadoTs=Date.now();}
+    if(_o){['estadioCultivo','problemaTipos','diagSN','sinNovedades'].forEach(k=>{if(_o[k]!==undefined)objBase[k]=_o[k];});}}
   // Modo normal: un solo destino (null = el lote del formulario). Modo "varios
   // lotes": una copia completa por cada lote del carrito, cada una con SU
   // cliente/campo/lote/cultivo, y sus propias actividades derivadas.
