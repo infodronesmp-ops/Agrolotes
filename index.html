@@ -445,7 +445,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v256</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v257</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -13200,7 +13200,7 @@ function renderActividadesMaster(){
     if(fOrigen&&!['rec','man'].includes(fOrigen)&&!usadas.has(fOrigen))fOrigen='';
     selOrig.value=fOrigen;
   }
-  // Solución / tipo / familia: solo lo que aparece en alguna actividad o relevamiento.
+  // Solución / tipo / familia: tipos y familias de lo usado; las soluciones, todas (las no usadas en un grupo aparte).
   // Lleva = incluye alguno de esos productos · No lleva = Aplicaciones que no lo incluyen.
   const selProd=document.getElementById('act-m-prod');
   let fProd=selProd?.value||'';
@@ -13215,7 +13215,9 @@ function renderActividadesMaster(){
     selProd.innerHTML='<option value="">🧪 Solución: todas</option>'
       +(tipos.length?'<optgroup label="Por tipo">'+tipos.map(t=>`<option value="t:${hEsc(t)}">Tipo: ${hEsc(t)}</option>`).join('')+'</optgroup>':'')
       +(fams.length?'<optgroup label="Por familia / mecanismo">'+fams.map(f=>`<option value="f:${hEsc(f)}">Familia: ${hEsc(f)}</option>`).join('')+'</optgroup>':'')
-      +'<optgroup label="Soluciones">'+pu.map(p=>`<option value="p:${p.id}">${hEsc(p.nombre)}</option>`).join('')+'</optgroup>';
+      +'<optgroup label="Soluciones">'+pu.map(p=>`<option value="p:${p.id}">${hEsc(p.nombre)}</option>`).join('')+'</optgroup>'
+      // Las soluciones del catálogo que todavía no se usaron en ninguna actividad también aparecen (antes quedaban escondidas)
+      +(()=>{const sinUso=productosOrdenados().filter(p=>!usados.has(p.id));return sinUso.length?'<optgroup label="Sin uso todavía">'+sinUso.map(p=>`<option value="p:${p.id}">${hEsc(p.nombre)}</option>`).join('')+'</optgroup>':'';})();
     if(fProd&&![...selProd.options].some(o=>o.value===fProd))fProd='';
     selProd.value=fProd;
     prodSelectMejorar(selProd);
