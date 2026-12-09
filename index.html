@@ -445,7 +445,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v257</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v258</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -6141,6 +6141,7 @@ function prodSelectMejorar(sel){
     const o=[...sel.options].find(x=>x.value&&x.value!==sel.value);
     if(o){sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));inp.value='';pintar(todas||[...sel.options].map(x=>({v:x.value,t:x.textContent})));sel.value=o.value;}
   });
+  sel._psmReset=()=>{todas=null;inp.value='';};  // se llama cuando la lista de productos se rearma desde afuera
   sel.parentNode.insertBefore(inp,sel);
 }
 function totalBaseUnidad(dosis,ha,unidad){
@@ -8260,7 +8261,7 @@ function saveProducto(){
 function refrescarSelectsProductos(){
   const ps=productosOrdenados();
   document.querySelectorAll('select[id^="pr-p-"],select[id^="adpr-p-"]').forEach(sel=>{
-    const pv=sel.value;
+    const pv=sel.value;if(sel._psmReset)sel._psmReset();
     sel.innerHTML='<option value="">Producto...</option>'+ps.map(p=>`<option value="${p.id}"${p.id===pv?' selected':''}>${p.nombre} (${p.tipo||'—'})</option>`).join('');
     sel.value=pv;
   });
@@ -14321,7 +14322,7 @@ function openModalProductoDesdeRelev(){
   _afterProdSave=()=>{
     // Refrescar todas las filas de producto
     document.querySelectorAll('[id^="pr-p-"]').forEach(sel=>{
-      const pv=sel.value;
+      const pv=sel.value;if(sel._psmReset)sel._psmReset();
       sel.innerHTML='<option value="">Producto...</option>'+productosOrdenados().map(p=>`<option value="${p.id}"${p.id===pv?' selected':''}>${p.nombre} (${p.tipo||'—'})</option>`).join('');
     });
     openModal('modal-relev');
@@ -14334,7 +14335,7 @@ function openModalProductoDesdeActividad(){
   _afterProdReturnModal='modal-actividad';
   _afterProdSave=()=>{
     document.querySelectorAll('[id^="adpr-p-"]').forEach(sel=>{
-      const pv=sel.value;
+      const pv=sel.value;if(sel._psmReset)sel._psmReset();
       sel.innerHTML='<option value="">Producto...</option>'+productosOrdenados().map(p=>`<option value="${p.id}"${p.id===pv?' selected':''}>${p.nombre} (${p.tipo||'—'})</option>`).join('');
     });
     openModal('modal-actividad');
