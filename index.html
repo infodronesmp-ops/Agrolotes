@@ -445,7 +445,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v255</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v256</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -8251,8 +8251,20 @@ function saveProducto(){
   if(_editProdId){const i=DB.productos.findIndex(p=>p.id===_editProdId);if(i>=0)DB.productos[i]=obj;else DB.productos.push(obj);}
   else DB.productos.push(obj);
   save();closeModal('modal-producto');
+  try{refrescarSelectsProductos();}catch(e){}
   if(_afterProdSave){const cb=_afterProdSave;_afterProdSave=null;cb();}
   else renderProductos();
+}
+// Si hay un formulario abierto (relevamiento, aplicación, orden de trabajo) con filas de producto ya armadas,
+// sus listas se armaron antes de crear la solución nueva: se vuelven a llenar acá, sin perder lo elegido.
+function refrescarSelectsProductos(){
+  const ps=productosOrdenados();
+  document.querySelectorAll('select[id^="pr-p-"],select[id^="adpr-p-"]').forEach(sel=>{
+    const pv=sel.value;
+    sel.innerHTML='<option value="">Producto...</option>'+ps.map(p=>`<option value="${p.id}"${p.id===pv?' selected':''}>${p.nombre} (${p.tipo||'—'})</option>`).join('');
+    sel.value=pv;
+  });
+  if(document.getElementById('otl-prods')&&typeof otlRenderProds==='function')otlRenderProds();
 }
 function deleteProducto(id){confirmarAccion('¿Eliminar esta solución?',()=>{DB.productos=DB.productos.filter(p=>p.id!==id);save();renderProductos();});}
 function clearFiltrosProd(){
