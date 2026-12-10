@@ -445,7 +445,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v265</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v268</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -3339,7 +3339,7 @@ function revisarSecciones(){
   const venc=tareasVencidas().map(x=>({...x,extra:`vencía el ${x.lim} · hace ${_vencDias(x.lim)} días`}));
   return [
     {t:'📱 Relevamientos rápidos para completar',d:'Los cargaste desde el celu con foto/audio/video. Mirá las fotos y escuchá el audio. Los que no tienen problema ni diagnóstico se cierran solos al terminarlos. Los 🌿 con diagnóstico: ✔ Aceptar si no hay que hacer nada. Si hay que cargar algo, ✏️ Completar. Los marcados con ⚠️ son problemas: creá el seguimiento.',items:(DB.relevamientos||[]).filter(r=>!r.borrado&&r.rapidoPendiente).sort((a,b)=>(b.problema?1:0)-(a.problema?1:0)||(a.createdAt||0)-(b.createdAt||0)).map(RAP)},
-    {t:'📅 Para este mes',d:'Puntos de Estadios y alertas marcados con 📅 para este mes: barbecho, análisis de suelo, presiembra… Solo cuenta los lotes con cultivo definido para la campaña que viene y sin siembra hecha.',items:estMesItems()},
+    {t:'📅 Para este mes',d:'Puntos de Estadios y alertas marcados con 📅 para este mes, y fina cosechada que no va a segunda: barbecho, análisis de suelo, presiembra… Solo cuenta los lotes con cultivo definido para la campaña que viene y sin siembra hecha.',items:estMesItems().concat(finaSinSegundaItems())},
     {t:'🔴 Tareas vencidas',d:'Su fecha límite ya pasó y siguen pendientes.',items:venc},
     {t:'👤 Sin responsable',d:'Pendientes que no tienen a nadie asignado.',items:acts.filter(a=>!a.responsable).map(A).concat(progs.filter(r=>!r.responsable).map(R))},
     {t:'📅 Pendientes sin fecha límite',d:'Sin fecha límite nunca aparecen como vencidas.',items:acts.filter(a=>!a.fechaFin).map(A).concat(progs.filter(r=>!r.fechaLimite).map(R))},
@@ -5431,6 +5431,12 @@ function _mergeNube(cloud,cloudTs){
       DB[k]=out;
       return;
     }
+    // Configuración con hora de edición (_m): gana la edición más nueva, haya o no 'base' de sincronización
+    if(L&&C&&typeof L==='object'&&typeof C==='object'&&!Array.isArray(L)&&!Array.isArray(C)&&(L._m||C._m)){
+      if(_h(_canon(L))===_h(_canon(C)))return;
+      if((C._m||0)>(L._m||0)){DB[k]=C;entro=true;}
+      return;
+    }
     // Valores sueltos (listas simples, configuración, etc.)
     const hl=_h(_canon(L)),hc=_h(_canon(C));
     if(hl===hc)return;
@@ -5468,7 +5474,7 @@ function _postPull(){
 }
 function save(){
   // 1. Guardar localmente (instantáneo)
-  localStorage.setItem(SK,JSON.stringify(DB));
+  try{localStorage.setItem(SK,JSON.stringify(DB));}catch(e){try{mostrarSnackbar('⚠️ Este navegador no pudo guardar una copia local (memoria llena). Se sube a la nube igual.','red');}catch(_){}}
   // 2. Sincronizar con Firebase (async, no bloquea)
   _fbSyncPending=true;
   clearTimeout(_fbSyncTimer);
@@ -5561,7 +5567,7 @@ async function _fbSync(){
       // Si ya es idéntica a la nube, no hace falta escribir (evita rebotes entre aparatos)
       if(dat.exists&&!_fbForce&&dat.cloud){
         const cl=_calcBase(dat.cloud);
-        if(_baseIgual(baseNueva,cl)){_lastTs=cloudTs;localStorage.setItem(SK+'_ts',cloudTs);_base=baseNueva;localStorage.setItem(SK+'_base',JSON.stringify(_base));break;}
+        if(_baseIgual(baseNueva,cl)){_lastTs=cloudTs;_base=baseNueva;try{localStorage.setItem(SK+'_ts',cloudTs);localStorage.setItem(SK+'_base',JSON.stringify(_base));}catch(e){console.warn('No se pudo guardar la base de sincronización',e);}break;}
       }
       const newTs=Math.max(Date.now(),cloudTs+1);
       const ok=await _fbTx(async tx=>{
@@ -5577,7 +5583,7 @@ async function _fbSync(){
       });
       if(ok){
         _lastTs=newTs;_base=baseNueva;_fbForce=false;
-        localStorage.setItem(SK+'_ts',newTs);localStorage.setItem(SK+'_base',JSON.stringify(_base));
+        try{localStorage.setItem(SK+'_ts',newTs);localStorage.setItem(SK+'_base',JSON.stringify(_base));}catch(e){console.warn('No se pudo guardar la base de sincronización',e);}
         break;
       }
     }
@@ -7504,7 +7510,7 @@ function rapElegirLote(id,resumirId){
   const l=DB.lotes.find(x=>x.id===id);if(!l)return;
   _adjLimpiarHuerfanos();_relevAdj=[];_adjNuevos=[];_adjQuitados=[];_editRelevId=null;
   _rapLote=id;_rapRelevId=null;_rapProblema=false;_pvReset('rap');
-  _rapEst='';_rapDiagSN='';_rapDiag=[];_rapProbTipos=[];_rapChecks=[];_rapQMOpen=false;
+  _rapEst='';_rapDiagSN='';_rapDiag=[];_rapProbTipos=[];_rapChecks=[];_rapQMOpen=false;_rapEstAbierto=false;
   let obs='';
   const ex=resumirId?DB.relevamientos.find(r=>r.id===resumirId):DB.relevamientos.find(r=>r.rapido&&r.rapidoEnCurso&&r.loteId===id&&!r.borrado);
   if(ex){_rapRelevId=ex.id;_relevAdj=(ex.adjuntos||[]).map(a=>({...a}));_rapProblema=!!ex.problema;obs=ex.obs||'';_rapEst=ex.estadioCultivo||'';_rapDiagSN=ex.diagSN||(ex.sinNovedades?'no':((ex.malezas||[]).length?'si':''));_rapDiag=(ex.malezas||[]).map(m=>({...m}));_rapProbTipos=(ex.problemaTipos||[]).slice();_rapChecks=(ex.estadioChecks||[]).slice();(ex.pendientesVistos||[]).forEach(v=>_PV.rap.ids.add(v.id));}
@@ -7661,7 +7667,30 @@ function estMesItems(hoyStr){
   if(out.length&&sinDef)out[0].o.sinDef=sinDef;
   return out;
 }
-function estMesVisto(key,ym){estadiosCfg().visto[key+'|'+ym]=true;save();renderRevisar();}
+// Fina cosechada que NO va a segunda: desde enero (o la cosecha, lo que sea más tarde) avisa para definir relevamiento / aplicación / laboreo
+function finaSinSegundaItems(hoyStr){
+  const hoy=hoyStr||hoyLocal();const ym=hoy.slice(0,7);const lotes=[];let camps=new Set();
+  (DB.campanas||[]).forEach(camp=>{
+    const y0=parseInt(camp.slice(0,4));if(!y0)return;
+    if(hoy<(y0+1)+'-01-01')return; // recién desde el 1° de enero siguiente al arranque de la campaña
+    (DB.lotes||[]).filter(l=>!l.borrado).forEach(l=>{
+      const c1=getCultivoDeLote(l.id,camp);
+      if(!c1||/vicia/i.test(c1)||_cultCat(c1)!=='fina'||esBarbecho(c1))return;
+      if(getCultivo2DeLote(l.id,camp))return;
+      const it=planItemsDeLote(l.id,camp);
+      const cos=it.filter(i=>i.tipo==='Cosecha'&&i.estado==='Realizada'&&(i.real||i.fecha)).map(i=>i.real||i.fecha).sort().pop();
+      if(!cos||hoy<cos)return;
+      if((new Date(hoy+'T12:00:00')-new Date(cos+'T12:00:00'))/86400000>150)return; // ya pasó mucho: se asume resuelto
+      if(it.some(i=>i.tipo==='Siembra'&&i.estado==='Realizada'&&(i.real||i.fecha)&&(i.real||i.fecha)>cos))return;
+      if((DB.relevamientos||[]).some(r=>r.loteId===l.id&&!r.borrado&&r.estado!=='Borrador'&&r.fecha&&r.fecha>cos))return;
+      lotes.push(l);camps.add(camp);
+    });
+  });
+  if(!lotes.length||(estadiosCfg().visto['Fina cosechada|'+ym]))return [];
+  return [{k:'mes',o:{id:'mes-fina-'+ym,nombre:'Fina cosechada sin segunda '+lotes.map(l=>l.nombre).join(' '),cult:'Fina cosechada',ym,mes:0,tareas:['Se cosechó y no va a segunda: definir un relevamiento para decidir si hace falta una aplicación o un laboreo mecánico (barbecho de verano).'],lotes,camp:[...camps][0]}}];
+}
+function _estSave(){estadiosCfg()._m=Date.now();save();}
+function estMesVisto(key,ym){estadiosCfg().visto[key+'|'+ym]=true;_estSave();renderRevisar();}
 const _estSinAc=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Lista de estadios que corresponde al cultivo de un lote (por la primera palabra; si no, por el tipo de cultivo)
 function estadiosDeCultivo(cult){
@@ -7692,22 +7721,22 @@ function renderEstadios(){
   </div>`).join('')+`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bp bsm" onclick="estAgregar()">+ Agregar estadio</button><button class="btn bs bsm" onclick="estRestaurar()">↺ Volver a los originales (${esc(_estCult)})</button></div>`;
 }
 function estMesAbrir(k){_estAbierto=(_estAbierto===k)?'':k;renderEstadios();}
-function estItemMes(i,j,m){const e=estadiosCfg().cult[_estCult][i];if(!e)return;_estMsAlinear(e);const a=e.ms[j];const k=a.indexOf(m);if(k>=0)a.splice(k,1);else{a.push(m);a.sort((x,y)=>x-y);}save();renderEstadios();}
+function estItemMes(i,j,m){const e=estadiosCfg().cult[_estCult][i];if(!e)return;_estMsAlinear(e);const a=e.ms[j];const k=a.indexOf(m);if(k>=0)a.splice(k,1);else{a.push(m);a.sort((x,y)=>x-y);}_estSave();renderEstadios();}
 function estCambiarCult(k){_estCult=k;renderEstadios();}
-function estItemEdit(i,j,v){const e=estadiosCfg().cult[_estCult][i];if(!e)return;v=String(v).trim();if(v)e.items[j]=v;else{e.items.splice(j,1);e.ms.splice(j,1);_estAbierto='';}save();renderEstadios();}
-function estItemBorrar(i,j){const e=estadiosCfg().cult[_estCult][i];if(!e)return;e.items.splice(j,1);e.ms.splice(j,1);_estAbierto='';save();renderEstadios();}
-function estItemNuevo(i,v){const e=estadiosCfg().cult[_estCult][i];v=String(v).trim();if(!e||!v)return;e.items.push(v);e.ms.push([]);save();renderEstadios();}
+function estItemEdit(i,j,v){const e=estadiosCfg().cult[_estCult][i];if(!e)return;v=String(v).trim();if(v)e.items[j]=v;else{e.items.splice(j,1);e.ms.splice(j,1);_estAbierto='';}_estSave();renderEstadios();}
+function estItemBorrar(i,j){const e=estadiosCfg().cult[_estCult][i];if(!e)return;e.items.splice(j,1);e.ms.splice(j,1);_estAbierto='';_estSave();renderEstadios();}
+function estItemNuevo(i,v){const e=estadiosCfg().cult[_estCult][i];v=String(v).trim();if(!e||!v)return;e.items.push(v);e.ms.push([]);_estSave();renderEstadios();}
 function estEdit(i,campo,val){
   const e=estadiosCfg().cult[_estCult][i];if(!e)return;
   if(campo==='items')e.items=String(val).split('\n').map(t=>t.trim()).filter(Boolean);
   else if(campo==='h'||campo==='b')e[campo]=!!val;
   else e[campo]=String(val).trim();
-  save();if(campo==='items')renderEstadios();
+  _estSave();if(campo==='items')renderEstadios();
 }
-function estMover(i,d){const L=estadiosCfg().cult[_estCult],j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];save();renderEstadios();}
-function estBorrar(i){confirmarAccion('¿Quitar este estadio de '+_estCult+'?',()=>{estadiosCfg().cult[_estCult].splice(i,1);save();renderEstadios();},'Quitar');}
-function estAgregar(){estadiosCfg().cult[_estCult].push({id:uid(),k:'Nuevo',d:'',items:[],h:false,b:false});save();renderEstadios();}
-function estRestaurar(){confirmarAccion('Se pierden tus cambios en '+_estCult+' y vuelven los estadios originales. ¿Seguir?',()=>{const o=_estSeed();estadiosCfg().cult[_estCult]=o[_estCult]||[];save();renderEstadios();},'Volver a los originales');}
+function estMover(i,d){const L=estadiosCfg().cult[_estCult],j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];_estSave();renderEstadios();}
+function estBorrar(i){confirmarAccion('¿Quitar este estadio de '+_estCult+'?',()=>{estadiosCfg().cult[_estCult].splice(i,1);_estSave();renderEstadios();},'Quitar');}
+function estAgregar(){estadiosCfg().cult[_estCult].push({id:uid(),k:'Nuevo',d:'',items:[],h:false,b:false});_estSave();renderEstadios();}
+function estRestaurar(){confirmarAccion('Se pierden tus cambios en '+_estCult+' y vuelven los estadios originales. ¿Seguir?',()=>{const o=_estSeed();estadiosCfg().cult[_estCult]=o[_estCult]||[];_estSave();renderEstadios();},'Volver a los originales');}
 function _rapCat(){const l=DB.lotes.find(x=>x.id===_rapLote);return l?_cultCat(rapCultivo(l)):null;}
 function _rapEstructPintar(){
   const box=document.getElementById('rap-estruct');if(!box)return;
@@ -7715,9 +7744,15 @@ function _rapEstructPintar(){
   let h='';
   if(cat){
     const lst=_rapEstLista();
-    h+=`<div style="font-size:13px;font-weight:700;margin-bottom:6px">🌱 Estadio del cultivo <span style="color:var(--red);font-weight:600">· obligatorio</span></div><div>`
-      +lst.map((e,i)=>chip(_rapEst===e.k,hEsc(e.k),`rapEstadioSet(${i})`)).join('')+`</div>`;
     const sel=lst.find(e=>e.k===_rapEst);
+    h+=`<div style="font-size:13px;font-weight:700;margin-bottom:6px">🌱 Estadio del cultivo ${sel?'':'<span style="color:var(--red);font-weight:600">· obligatorio</span>'}</div>`;
+    if(sel&&!_rapEstAbierto){
+      h+=`<button type="button" onclick="rapEstAbrir()" style="width:100%;text-align:left;display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-size:14px;font-family:inherit;cursor:pointer;margin-bottom:8px"><strong style="white-space:nowrap">${hEsc(sel.k)}</strong><span style="flex:1;opacity:.92">${hEsc(sel.d||'')}</span><span style="font-size:12px;white-space:nowrap">Cambiar ▾</span></button>`;
+    }else{
+      h+=`<div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:8px">`
+        +lst.map((e,i)=>{const on=_rapEst===e.k;return `<button type="button" onclick="rapEstadioSet(${i})" style="width:100%;text-align:left;display:flex;gap:10px;align-items:center;padding:10px 12px;border:none;border-top:${i?'1px solid var(--border)':'none'};background:${on?'var(--accent)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:14px;font-family:inherit;cursor:pointer"><strong style="min-width:78px">${hEsc(e.k)}</strong><span style="flex:1;opacity:${on?'.92':'.75'};font-size:13px">${hEsc(e.d||'')}</span></button>`;}).join('')
+        +`</div>`;
+    }
     if(sel){
       const its=(sel.items||[]).map((t,i)=>({t,i}));
       its.filter(x=>_esAlertaEst(x.t)).forEach(x=>{h+=`<div style="background:#fdecea;border:1px solid var(--red);color:var(--red);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;margin:2px 0 6px">${hEsc(x.t)}</div>`;});
@@ -7742,7 +7777,9 @@ function _rapEstructPintar(){
   if(pt){pt.innerHTML=_rapProblema?`<div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--red)">¿Qué tipo de problema? (podés marcar varios)</div>`+RAP_PROB_TIPOS.map(t=>{const on=_rapProbTipos.includes(t);return `<button type="button" onclick="rapProbTipo('${t}')" style="margin:0 6px 6px 0;padding:8px 11px;border-radius:16px;border:1px solid ${on?'var(--red)':'var(--border)'};background:${on?'var(--red)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:13px;cursor:pointer;font-family:inherit">${t}</button>`;}).join(''):'';}
 }
 function _rapEstLista(){const l=DB.lotes.find(x=>x.id===_rapLote);return l?estadiosDeCultivo(rapCultivo(l)).list:[];}
-function rapEstadioSet(i){const e=_rapEstLista()[i];if(!e)return;const v=e.k;_rapEst=(_rapEst===v)?'':v;_rapChecks=[];_rapQMOpen=false;_rapEstructPintar();_rapPersist();}
+let _rapEstAbierto=false;
+function rapEstAbrir(){_rapEstAbierto=!_rapEstAbierto;_rapEstructPintar();}
+function rapEstadioSet(i){const e=_rapEstLista()[i];if(!e)return;const v=e.k;if(_rapEst!==v){_rapEst=v;_rapChecks=[];_rapQMOpen=false;}_rapEstAbierto=false;_rapEstructPintar();_rapPersist();}
 function rapQMToggle(){_rapQMOpen=!_rapQMOpen;_rapEstructPintar();}
 function rapCheck(i){const k=_rapChecks.indexOf(i);if(k>=0)_rapChecks.splice(k,1);else _rapChecks.push(i);_rapEstructPintar();_rapPersist();}
 function rapDiagSN(v){_rapDiagSN=(_rapDiagSN===v)?'':v;if(v==='no')_rapDiag=[];_rapEstructPintar();_rapPersist();if(v==='si'&&_rapDiagSN==='si'&&!_rapDiag.length)rapDiagPicker();}
