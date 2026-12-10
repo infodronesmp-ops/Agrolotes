@@ -445,7 +445,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v261</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v263</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -7522,6 +7522,15 @@ const RAP_PROB_TIPOS=['Faltante de plantas','Granizo','Toxicidad de herbicida','
 // ══ ESTADIOS DEL CULTIVO · "Qué mirar" (editable en la solapa Estadios y alertas) ══
 // Cada estadio: [código, descripción, [puntos cortos], flags]  ·  flags: h = frena hormonales, b = cuidar abejas
 // Los puntos que empiezan con ⛔ o 🐝 son alertas (salen en rojo y siempre visibles en el relevamiento rápido).
+const VICIA_SEED=[
+  ['Pre-siembra','Antes de sembrar',['Lote limpio de malezas y rastrojo parejo','Semilla: poder germinativo y peso de mil; inocular','⛔ Revisar residuales de herbicidas del cultivo anterior (sulfonilureas, imidazolinonas)']],
+  ['VE–V2','Emergencia',['Plantas/m² logradas y profundidad de siembra','Plagas de suelo (isocas, bicho bolita)']],
+  ['V3–V6','Crecimiento inicial',['Malezas de hoja ancha y gramíneas (la vicia compite poco al inicio)','⛔ No usar herbicidas hormonales (2,4-D, dicamba): la vicia es muy sensible','Pulgones']],
+  ['Ramificación','Cobertura del suelo',['Cobertura lograda y biomasa estimada','Malezas escapadas bajo el canopeo','Pulgones y enfermedades foliares']],
+  ['R1','Inicio de floración',['🐝 Floración: la vicia atrae abejas; cuidar la elección de insecticidas','Definir la fecha de terminación (antes de la semillazón para evitar resiembra)']],
+  ['R3–R5','Vainas y llenado',['Riesgo de semillazón: terminar antes de que las vainas maduren','Biomasa final para decidir cultivo siguiente (aporte de N)']],
+  ['Terminación','Rolado / herbicida',['Terminación con rolado o herbicida (glifosato) con tiempo antes de sembrar el cultivo siguiente','Verificar secado completo y que no queden rebrotes']]
+];
 const ESTADIOS_SEED={
  'Trigo':[
   ['Pre-siembra','Barbecho',['Humedad del perfil y malezas del barbecho','Mar: monitoreo de malezas (barbecho largo) · Abr: análisis de suelo','May: barbecho corto · N de presiembra · organizar la siembra']],
@@ -7590,7 +7599,7 @@ const ESTADIOS_SEED={
   ['Llenado','',['Plagas y enfermedades','Humedad']],
   ['Madurez','',['Plan de cosecha','Malezas escapes']]]
 };
-function _estSeed(){const o={};Object.keys(ESTADIOS_SEED).forEach(c=>{o[c]=ESTADIOS_SEED[c].map(e=>({id:uid(),k:e[0],d:e[1],items:e[2].slice(),h:/h/.test(e[3]||''),b:/b/.test(e[3]||'')}));});return o;}
+function _estSeed(){const o={};ESTADIOS_SEED.Vicia=VICIA_SEED;Object.keys(ESTADIOS_SEED).forEach(c=>{o[c]=ESTADIOS_SEED[c].map(e=>({id:uid(),k:e[0],d:e[1],items:e[2].slice(),h:/h/.test(e[3]||''),b:/b/.test(e[3]||'')}));});return o;}
 // Tareas por época del año (de tu planilla, filas de Pre-siembra): [mes, texto]
 const MESES_SEED={
  'Trigo':[[3,'Monitoreo de malezas (barbecho largo)'],[4,'Análisis de suelo'],[5,'Barbecho corto'],[5,'Fertilización nitrogenada de presiembra'],[5,'Organizar la siembra'],[6,'Organizar la siembra']],
@@ -7599,13 +7608,17 @@ const MESES_SEED={
  'Girasol':[[3,'Monitoreo de malezas (barbecho largo)'],[4,'Monitoreo de malezas (barbecho largo)'],[5,'Monitoreo de malezas para el barbecho intermedio'],[6,'Monitoreo de malezas para el barbecho intermedio'],[9,'Monitoreo de malezas (barbecho corto)'],[10,'Aplicación de presiembra: CL o CL Plus por lecherón; S-metolacloro en lotes sucios; fipronil por tucuras (insecticida en el último tratamiento)'],[10,'N de presiembra: urea al voleo']],
  'Soja':[],'Otro':[]
 };
-function _estMesesSeed(){const o={};Object.keys(MESES_SEED).forEach(c=>{o[c]=MESES_SEED[c].map(x=>({id:uid(),m:x[0],t:x[1]}));});return o;}
+function _estAgrupar(L){const out=[];(L||[]).forEach(x=>{const ms=x.ms?x.ms.slice():(x.m?[x.m]:[]);const f=out.find(y=>y.t===x.t);if(f){ms.forEach(m=>{if(!f.ms.includes(m))f.ms.push(m);});}else out.push({id:x.id||uid(),t:x.t,ms:ms});});out.forEach(y=>y.ms.sort((a,b)=>a-b));return out;}
+function _estMesesSeed(){const o={};Object.keys(MESES_SEED).forEach(c=>{o[c]=_estAgrupar(MESES_SEED[c].map(x=>({m:x[0],t:x[1]})));});return o;}
 function estadiosCfg(){
   if(!DB.estadiosCfg||typeof DB.estadiosCfg!=='object')DB.estadiosCfg={};
   const c=DB.estadiosCfg;
   if(!c.cult){DB.estadiosCfg={v:1,cult:_estSeed()};}
   const d=DB.estadiosCfg;
+  if(!d.cult.Vicia)d.cult.Vicia=_estSeed().Vicia;
   if(!d.meses)d.meses=_estMesesSeed();
+  if(!d.meses.Vicia)d.meses.Vicia=[];
+  Object.keys(d.meses).forEach(k=>{if((d.meses[k]||[]).some(x=>!x.ms))d.meses[k]=_estAgrupar(d.meses[k]);});
   if(!d.visto)d.visto={};
   return d;
 }
@@ -7626,7 +7639,7 @@ function estMesItems(hoyStr){
   });
   const out=[];
   Object.keys(porCult).forEach(key=>{
-    const tareas=(cfg.meses[key]||[]).filter(x=>x.m===M).map(x=>x.t);
+    const tareas=(cfg.meses[key]||[]).filter(x=>(x.ms||[]).includes(M)&&x.t).map(x=>x.t);
     if(!tareas.length||cfg.visto[key+'|'+ym])return;
     out.push({k:'mes',o:{id:'mes-'+key,nombre:key+' '+porCult[key].map(l=>l.nombre).join(' '),cult:key,ym,mes:M,tareas,lotes:porCult[key],camp}});
   });
@@ -7652,23 +7665,28 @@ function renderEstadios(){
   document.getElementById('est-tabs').innerHTML=keys.map(k=>`<button class="btn ${k===_estCult?'bp':'bs'} bsm" style="margin:0 6px 6px 0" onclick="estCambiarCult('${hEsc(k)}')">${hEsc(k)}</button>`).join('');
   const L=c[_estCult];
   const esc=t=>hEsc(t||'');
-  document.getElementById('est-body').innerHTML=L.map((e,i)=>`<div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--card)">
+  document.getElementById('est-body').innerHTML='<div class="muted" style="font-size:12px;margin-bottom:8px">Cada renglón es <strong>un punto</strong> (una frase entera, no se parte). Los que empiezan con ⛔ o 🐝 salen como alerta al cargar una aplicación.</div>'+L.map((e,i)=>`<div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--card)">
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
       <input class="fi" style="width:110px;font-weight:700" value="${esc(e.k)}" onchange="estEdit(${i},'k',this.value)" title="Código del estadio (el que ves en los botones)">
       <input class="fi" style="flex:1;min-width:160px" value="${esc(e.d)}" placeholder="Descripción" onchange="estEdit(${i},'d',this.value)">
       <button class="btn bs bxs" onclick="estMover(${i},-1)" title="Subir">▲</button><button class="btn bs bxs" onclick="estMover(${i},1)" title="Bajar">▼</button><button class="btn bs bxs" onclick="estBorrar(${i})" title="Quitar" style="color:var(--red)">✕</button>
     </div>
-    <textarea class="fi" rows="${Math.max(2,(e.items||[]).length+1)}" style="width:100%;font-size:13px" onchange="estEdit(${i},'items',this.value)" placeholder="Un punto corto por renglón">${esc((e.items||[]).join('\n'))}</textarea>
+    ${(e.items||[]).map((t,j)=>`<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px"><input class="fi" style="flex:1;font-size:13px" value="${esc(t)}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estItemEdit(${i},${j},this.value)"><button class="btn bs bxs" style="color:var(--red)" onclick="estItemBorrar(${i},${j})" title="Quitar este punto">✕</button></div>`).join('')}
+    <input class="fi" style="width:100%;font-size:13px;border-style:dashed" placeholder="+ Escribir un punto nuevo (Enter para agregarlo)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estItemNuevo(${i},this.value)">
   </div>`).join('')+`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bp bsm" onclick="estAgregar()">+ Agregar estadio</button><button class="btn bs bsm" onclick="estRestaurar()">↺ Volver a los originales (${esc(_estCult)})</button></div>`
-    +`<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:12px"><div class="ct" style="margin-bottom:4px">📅 Tareas por mes · ${esc(_estCult)}</div><div class="muted" style="font-size:12px;margin-bottom:8px">Aparecen en <strong>Para revisar → Para este mes</strong> durante ese mes, para los lotes que tengan este cultivo en la campaña que viene y todavía no se hayan sembrado.</div>`
-    +((estadiosCfg().meses[_estCult])||[]).map((x,i)=>`<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><select class="fi" style="width:84px" onchange="estMesEdit(${i},'m',this.value)">${_MES_N.map((n,j)=>j?`<option value="${j}" ${x.m===j?'selected':''}>${n}</option>`:'').join('')}</select><input class="fi" style="flex:1" value="${esc(x.t)}" onchange="estMesEdit(${i},'t',this.value)"><button class="btn bs bxs" style="color:var(--red)" onclick="estMesBorrar(${i})">✕</button></div>`).join('')
-    +`<button class="btn bp bsm" onclick="estMesAgregar()">+ Agregar tarea del mes</button></div>`;
+    +`<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:12px"><div class="ct" style="margin-bottom:4px">📅 Tareas por mes · ${esc(_estCult)}</div><div class="muted" style="font-size:12px;margin-bottom:8px">Marcá los meses en que aplica cada tarea (podés marcar varios). Aparecen en <strong>Para revisar → Para este mes</strong> durante esos meses, para los lotes que tengan este cultivo en la campaña que viene y todavía no se hayan sembrado.</div>`
+    +((estadiosCfg().meses[_estCult])||[]).map((x,i)=>`<div style="border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:8px;background:var(--card)"><div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="fi" style="flex:1;font-size:13px" value="${esc(x.t)}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estMesTexto(${i},this.value)"><button class="btn bs bxs" style="color:var(--red)" onclick="estMesBorrar(${i})" title="Quitar tarea">✕</button></div><div style="display:flex;flex-wrap:wrap;gap:4px">${_MES_N.map((n,j)=>j?`<button type="button" onclick="estMesTog(${i},${j})" style="padding:6px 9px;border-radius:14px;border:1px solid ${(x.ms||[]).includes(j)?'var(--accent)':'var(--border)'};background:${(x.ms||[]).includes(j)?'var(--accent)':'var(--card)'};color:${(x.ms||[]).includes(j)?'#fff':'var(--text)'};font-size:12px;cursor:pointer">${n}</button>`:'').join('')}</div></div>`).join('')
+    +`<input class="fi" style="width:100%;font-size:13px;border-style:dashed" placeholder="+ Escribir una tarea nueva (Enter) y después marcar los meses" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estMesNueva(this.value)"></div>`;
 }
 function estMesLista(){const c=estadiosCfg();if(!c.meses[_estCult])c.meses[_estCult]=[];return c.meses[_estCult];}
-function estMesEdit(i,campo,val){const x=estMesLista()[i];if(!x)return;if(campo==='m'){x.m=parseInt(val)||1;estMesLista().sort((a,b)=>a.m-b.m);}else x.t=String(val).trim();save();if(campo==='m')renderEstadios();}
+function estMesTexto(i,v){const x=estMesLista()[i];if(!x)return;v=String(v).trim();if(v)x.t=v;else estMesLista().splice(i,1);save();renderEstadios();}
+function estMesTog(i,m){const x=estMesLista()[i];if(!x)return;x.ms=x.ms||[];const k=x.ms.indexOf(m);if(k>=0)x.ms.splice(k,1);else{x.ms.push(m);x.ms.sort((a,b)=>a-b);}save();renderEstadios();}
 function estMesBorrar(i){estMesLista().splice(i,1);save();renderEstadios();}
-function estMesAgregar(){estMesLista().push({id:uid(),m:(new Date().getMonth()+1),t:''});estMesLista().sort((a,b)=>a.m-b.m);save();renderEstadios();}
+function estMesNueva(v){v=String(v).trim();if(!v)return;estMesLista().push({id:uid(),t:v,ms:[new Date().getMonth()+1]});save();renderEstadios();}
 function estCambiarCult(k){_estCult=k;renderEstadios();}
+function estItemEdit(i,j,v){const e=estadiosCfg().cult[_estCult][i];if(!e)return;v=String(v).trim();if(v)e.items[j]=v;else e.items.splice(j,1);save();renderEstadios();}
+function estItemBorrar(i,j){const e=estadiosCfg().cult[_estCult][i];if(!e)return;e.items.splice(j,1);save();renderEstadios();}
+function estItemNuevo(i,v){const e=estadiosCfg().cult[_estCult][i];v=String(v).trim();if(!e||!v)return;e.items.push(v);save();renderEstadios();}
 function estEdit(i,campo,val){
   const e=estadiosCfg().cult[_estCult][i];if(!e)return;
   if(campo==='items')e.items=String(val).split('\n').map(t=>t.trim()).filter(Boolean);
