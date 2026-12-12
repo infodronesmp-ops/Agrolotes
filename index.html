@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v269</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v270</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -5632,6 +5632,16 @@ function _fbShowSyncStatus(estado){
   else if(estado==='ok'){const d=new Date();el.textContent='✅ Sincronizado '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');el.style.color='var(--accent2)';}
   else if(estado==='error'){el.textContent='⚠️ Sin conexión — se sube al volver';el.style.color='var(--amber)';}
   if(typeof _mediaPend!=='undefined'&&_mediaPend>0){el.textContent+=' · '+_mediaPend+(_mediaPend===1?' archivo':' archivos')+' por subir';el.style.color='var(--amber)';}
+}
+
+// Si la app abre lenta o rara: borra la copia de la PÁGINA guardada (service worker y cachés), no los datos, y recarga
+async function repararApp(){
+  if(!confirm('Esto borra la copia de la página guardada en este navegador y la vuelve a bajar. NO toca tus datos. ¿Seguir?'))return;
+  try{
+    if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));}
+    if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}
+  }catch(e){console.warn('Reparar:',e);}
+  location.reload();
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 
