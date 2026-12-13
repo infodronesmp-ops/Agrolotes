@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v277</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v278</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -3429,7 +3429,7 @@ function renderRevisar(){
       if(it.k==='lcult'){const l=it.o;const opts=(DB.cultivos||[]).filter(c=>!/^barbecho$/i.test(c)).map(c=>`<option value="${hEsc(c)}">${hEsc(c)}</option>`).join('');return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>Lote</strong> · ${_dondeHTML(l,true)}${l.ha?' · '+l.ha+' ha':''}</span><select class="fi" style="max-width:200px;min-height:32px" onchange="revSetCultivo('${l.id}','${hEsc(it.camp)}',this.value)"><option value="">Elegir cultivo...</option>${opts}<option value="__sin__">Sin cultivo (a propósito)</option></select></div>`;}
       if(it.k==='lsig'){const l=it.o;const opts=(DB.cultivos||[]).filter(c=>!/^barbecho$/i.test(c)).map(c=>`<option value="${hEsc(c)}">${hEsc(c)}</option>`).join('');return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>Lote</strong> · ${_dondeHTML(l,true)}${l.ha?' · '+l.ha+' ha':''}<br><span class="muted" style="font-size:11px">cosechado el ${it.desde.split('-').reverse().join('/')} · pasó a la campaña ${hEsc(it.camp)}</span></span><select class="fi" style="max-width:200px;min-height:32px" onchange="revSetCultivo('${l.id}','${hEsc(it.camp)}',this.value)"><option value="">Elegir cultivo...</option>${opts}<option value="__sin__">Sin cultivo (a propósito)</option></select></div>`;}
       if(it.k==='rap'){const r=it.o;const ad=r.adjuntos||[];const fotos=ad.filter(a=>a.tipo==='foto'),auds=ad.filter(a=>a.tipo==='audio'),vids=ad.filter(a=>a.tipo==='vpend'||a.tipo==='link');const prob=!!r.problema;const fd=rapDiagFalta(r);return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px;${prob?'background:var(--red-bg);border-left:4px solid var(--red)':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><span>${prob?'<strong style="color:var(--red)">⚠️ PROBLEMA DETECTADO'+((r.problemaTipos||[]).length?': '+hEsc(r.problemaTipos.join(', ')):'')+'</strong> ':''}${(!prob&&!fd&&(r.malezas||[]).length)?'<span class="badge bg-green" style="font-size:10px">🌿 Con diagnóstico</span> ':''}${fd?'<span class="badge bg-amber" style="font-size:10px" title="Todavía no se cargó ningún diagnóstico (maleza, plaga, enfermedad) ni se confirmó que no hay novedades">🌿 Falta diagnóstico</span>':''}${(prob||fd||(r.malezas||[]).length)?'<br>':''}<strong>📱 ${hEsc(r.corto||'Relevamiento')}</strong> · ${_dondeHTML(r,false)}<br><span class="muted" style="font-size:11px">${r.fecha?r.fecha.slice(8,10)+'/'+r.fecha.slice(5,7):''}${r.cultivo?' · 🌾 '+hEsc(r.cultivo):''}${r.estadioCultivo?' · 🌱 '+hEsc(r.estadioCultivo):''}${r.rapidoEnCurso?' · ⏳ quedó sin terminar de cargar':''}</span>${r.obs?'<br><span style="font-size:11px">💬 '+hEsc(r.obs)+'</span>':''}${(r.malezas||[]).length?'<br><span style="font-size:11px">'+r.malezas.map(m=>diagIcono(m.categoria)+' '+hEsc(m.nombre)+(m.densidad?' ('+hEsc(m.densidad)+')':'')).join(' · ')+'</span>':''}${(r.pendientesVistos||[]).map(v=>'<br><span style="font-size:11px">✔ Visto: '+hEsc(v.texto)+(v.resultado?' → '+hEsc(v.resultado):'')+'</span>'+(v.audioId?' <span id="adj-au-'+v.audioId+'"><button type="button" class="btn bs bxs" onclick="event.stopPropagation();adjEscuchar(\''+v.audioId+'\')">▶ '+_fmtSeg(v.audioDur)+'</button></span>':'')).join('')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${prob?`<button class="btn bp bxs" onclick="event.stopPropagation();rapSeguimiento('${r.id}')">➕ Crear seguimiento</button>`:''}<button class="btn bs bxs" onclick="event.stopPropagation();openModalRelev('${r.id}')">✏️ Completar</button><button class="btn ${prob?'bs':'bp'} bxs" onclick="event.stopPropagation();rapListo('${r.id}')" title="Lo vi y está todo bien: queda como relevamiento hecho">✔ Aceptar</button></span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">${fotos.map(a=>`<img data-rvth="${a.id}" onclick="event.stopPropagation();adjVer('${a.id}')" alt="foto" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:zoom-in;background:var(--bg2)">`).join('')}${auds.map(a=>`<span style="display:inline-flex;gap:3px;align-items:center"><span id="adj-au-${a.id}"><button type="button" class="btn bs bxs" onclick="event.stopPropagation();adjEscuchar('${a.id}')">▶ ${_fmtSeg(a.dur)}</button></span><button type="button" class="btn bs bxs" title="Abrir en otra pestaña (para descargar)" onclick="event.stopPropagation();adjAudioAbrir('${a.id}')">↗</button></span>`).join('')}${vids.map(a=>`<span class="muted" style="font-size:11px">🎬 ${hEsc(a.ref||a.nombre||'video')}</span>`).join('')}${(!fotos.length&&!auds.length&&!vids.length)?'<span class="muted">sin adjuntos</span>':''}</div></div>`;}
-      if(it.k==='mes'){const m=it.o;const nl=m.lotes.length;const nombres=m.lotes.slice(0,6).map(l=>hEsc(l.nombre)).join(', ')+(nl>6?' y '+(nl-6)+' más':'');return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><span><strong>🌾 ${hEsc(m.cult)}</strong> · ${nl} lote${nl>1?'s':''} ${m.verLotes?'<span class="muted">('+nombres+')</span>':''}${m.tareas.map(t=>'<div style="margin-top:3px">• '+hEsc(t)+'</div>').join('')}${m.sinDef?'<div class="muted" style="margin-top:4px">'+m.sinDef+' lote(s) sin cultivo definido para '+hEsc(m.camp)+' no están incluidos.</div>':''}</span><button class="btn bs bsm" onclick="estMesVisto('${hEsc(m.cult)}','${m.ym}')">✔ Ya lo vi este mes</button></div></div>`;}
+      if(it.k==='mes'){const m=it.o;const nl=m.lotes.length;const nombres=m.lotes.slice(0,6).map(l=>hEsc(l.nombre)).join(', ')+(nl>6?' y '+(nl-6)+' más':'');return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><span><strong>🌾 ${hEsc(m.cult)}</strong> · ${nl} lote${nl>1?'s':''} ${m.verLotes?'<span class="muted">('+nombres+')</span>':''}${m.tareas.map(t=>'<div style="margin-top:3px">• '+hEsc(t)+'</div>').join('')}${m.sinDef?'<div class="muted" style="margin-top:4px">'+m.sinDef+' lote(s) sin cultivo definido para '+hEsc(m.camp)+' no están incluidos.</div>':''}</span>${m.pend!=null?`<button class="btn bs bsm" onclick="navTo('vistas-mes')">Ver ${m.pend} pendiente${m.pend===1?'':'s'}</button>`:''}</div></div>`;}
       if(it.k==='pend'){return pendFilaRevisar(it.o);}
       if(it.k==='pusoinfo'){return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;background:var(--accent-bg)"><span>📅 Hay <strong>${it.n}</strong> producto(s) sin definir si los usás todo el año, por temporada o pausados (sin eso no puedo avisarte de sus precios).</span><button type="button" class="btn bp bxs" onclick="prodTempAbrir()">Configurarlos</button></div>`;}
       if(it.k==='pprec'){const pr=it.o;return `<div style="padding:7px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><strong>${hEsc(pr.nombre)}</strong> <span class="muted">${hEsc(pr.tipo||'')}</span><br><span class="muted" style="font-size:11px">actualizado hace ${it.dias} días${pr.uso==='temp'?' · temporada '+MESES_C[(pr.mesDesde||1)-1]+'–'+MESES_C[(pr.mesHasta||1)-1]:''}</span></span><span style="display:flex;gap:6px;align-items:center">USD <input type="number" step="0.01" id="pp-${pr.id}" value="${pr.precio}" class="fi" style="width:80px;padding:4px"><button type="button" class="btn bp bxs" onclick="prodPrecioGuardar('${pr.id}')">Guardar precio</button><button type="button" class="btn bs bxs" onclick="prodPrecioAlDia('${pr.id}')">✔ Al día</button></span></div>`;}
@@ -7748,9 +7748,10 @@ function estMesItems(hoyStr,conVistos){
   const out=[];
   Object.keys(porCult).forEach(key=>{
     const tareas=[];(cfg.cult[key]||[]).forEach(e=>(e.items||[]).forEach((t,j)=>{if(((e.ms||[])[j]||[]).includes(M)&&!tareas.includes(t))tareas.push(t);}));
-    const visto=!!cfg.visto[key+'|'+ym];
-    if(!tareas.length||(visto&&!conVistos))return;
-    out.push({k:'mes',o:{id:'mes-'+key,nombre:key,cult:key,ym,mes:M,tareas,lotes:[...porCult[key].values()],camp,visto}});
+    const lotes=[...porCult[key].values()];
+    const pend=tareas.reduce((n,t)=>{const uv=estUnaVez(key,t);return n+lotes.filter(l=>!estHechoDe(l.id,t,camp,ym,uv)).length;},0);
+    if(!tareas.length||(!pend&&!conVistos))return;
+    out.push({k:'mes',o:{id:'mes-'+key,nombre:key,cult:key,ym,mes:M,tareas,lotes,camp,pend}});
   });
   return out;
 }
@@ -7777,6 +7778,68 @@ function finaSinSegundaItems(hoyStr){
   return [{k:'mes',o:{id:'mes-fina-'+ym,nombre:'Fina cosechada sin segunda '+lotes.map(l=>l.nombre).join(' '),cult:'Fina cosechada',ym,mes:0,tareas:['Se cosechó y no va a segunda: definir un relevamiento para decidir si hace falta una aplicación o un laboreo mecánico (barbecho de verano).'],lotes,verLotes:true,camp:[...camps][0]}}];
 }
 function _estSave(){estadiosCfg()._m=Date.now();save();}
+// ── Qué tareas de "Estadios y alertas" ya se revisaron en cada lote ──
+// Sale SOLO de los tildes de "Qué mirar" dentro de los relevamientos del lote (con la fecha del relevamiento).
+// Si se destilda en el relevamiento, la tarea vuelve a aparecer como pendiente.
+const _estTK=t=>_estSinAc(t).replace(/\s+/g,' ').trim();
+let _estHIdx=null,_estHIdxT=0;
+function _estHechosIdx(){
+  if(_estHIdx&&Date.now()-_estHIdxT<1500)return _estHIdx;
+  const idx=new Map();
+  (DB.relevamientos||[]).forEach(r=>{
+    if(r.borrado||!r.loteId||!r.estadioCultivo||!(r.estadioChecks||[]).length)return;
+    const l=(DB.lotes||[]).find(x=>x.id===r.loteId);
+    const st=estadiosDeCultivo(r.cultivo||(l&&typeof rapCultivo==='function'?rapCultivo(l):'')).list.find(e=>e.k===r.estadioCultivo);if(!st)return;
+    const camp=campanaDeFecha(r.fecha||hoyLocal());
+    r.estadioChecks.forEach(i=>{const tx=(st.items||[])[i];if(!tx)return;
+      const k=r.loteId+'|'+camp+'|'+_estTK(tx);const f=r.fecha||hoyLocal();
+      if(!idx.has(k))idx.set(k,[]);idx.get(k).push({fecha:f,relId:r.id});});
+  });
+  _estHIdx=idx;_estHIdxT=Date.now();return idx;
+}
+// Tareas "una vez por campaña": tildadas una vez, no vuelven. Las demás se piden de nuevo cada mes.
+function estUnaVez(cultKey,t){return !!(estadiosCfg().unaVez||{})[cultKey+'|'+_estTK(t)];}
+function estUnaVezSet(cultKey,t,on){const c=estadiosCfg();if(!c.unaVez)c.unaVez={};const k=cultKey+'|'+_estTK(t);if(on)c.unaVez[k]=true;else delete c.unaVez[k];_estSave();}
+function estUnaVezIdx(i,j){const e=estadiosCfg().cult[_estCult][i];if(!e)return;const t=(e.items||[])[j];if(!t)return;estUnaVezSet(_estCult,t,!estUnaVez(_estCult,t));renderEstadios();}
+function estUnaVezMes(cultKey,t){estUnaVezSet(cultKey,t,!estUnaVez(cultKey,t));_estMesRefrescar();}
+// Ticks que cuentan: una vez → cualquiera de la campaña; cada mes → solo los del mes ym
+function _estTicks(lid,t,camp,ym,unaVez,sinRel){
+  return (_estHechosIdx().get(lid+'|'+(camp||getCampanaActiva())+'|'+_estTK(t))||[]).filter(x=>x.relId!==sinRel&&(unaVez||x.fecha.slice(0,7)===ym));
+}
+function estHechoDe(lid,t,camp,ym,unaVez,sinRel){const a=_estTicks(lid,t,camp,ym,unaVez,sinRel);if(!a.length)return null;return a.reduce((m,x)=>x.fecha>m.fecha?x:m);}
+function estUltimaVez(lid,t,camp){const a=_estHechosIdx().get(lid+'|'+(camp||getCampanaActiva())+'|'+_estTK(t))||[];return a.length?a.reduce((m,x)=>x.fecha>m.fecha?x:m).fecha:'';}
+let _vmesVerHechos={};
+function vmesToggleHechos(k){_vmesVerHechos[k]=!_vmesVerHechos[k];renderVistasMes();}
+// Tocar un lote en "Este mes": abre el Relevamiento rápido de ese lote con "Qué mirar" abierto
+function estLoteIr(t,lid){
+  navTo('rapido');
+  setTimeout(()=>{
+    rapElegirLote(lid);
+    const tk=_estTK(t);
+    if(!_rapEst){const st=_rapEstLista().find(e=>(e.items||[]).some(x=>_estTK(x)===tk));if(st){_rapEst=st.k;_rapChecks=[];try{_rapPersist();}catch(e){}}}
+    _rapQMOpen=true;_rapEstructPintar();
+    const sel=_rapSelEst();
+    if(sel&&!(sel.items||[]).some(x=>_estTK(x)===tk))mostrarSnackbar('Esa tarea no está en el estadio elegido ('+sel.k+'). Si el cultivo cambió de estadio, cambialo arriba.','amber');
+  },120);
+}
+// Destildar en el relevamiento rápido algo que se había revisado en un relevamiento anterior del lote
+function rapDestildarPrevio(t){
+  const tk=_estTK(t),camp=getCampanaActiva();let n=0;
+  const lt=DB.lotes.find(x=>x.id===_rapLote),ck=lt?estadiosDeCultivo(rapCultivo(lt)).key:'',uv=estUnaVez(ck,t);
+  const ym=(((DB.relevamientos||[]).find(z=>z.id===_rapRelevId)||{}).fecha||hoyLocal()).slice(0,7);
+  (DB.relevamientos||[]).forEach(r=>{
+    if(r.borrado||r.loteId!==_rapLote||r.id===_rapRelevId||!r.estadioCultivo||!(r.estadioChecks||[]).length)return;
+    if(campanaDeFecha(r.fecha||hoyLocal())!==camp)return;
+    if(!uv&&(r.fecha||hoyLocal()).slice(0,7)!==ym)return;
+    const l=DB.lotes.find(x=>x.id===r.loteId);
+    const st=estadiosDeCultivo(r.cultivo||(l?rapCultivo(l):'')).list.find(e=>e.k===r.estadioCultivo);if(!st)return;
+    const keep=r.estadioChecks.filter(i=>_estTK((st.items||[])[i]||'')!==tk);
+    if(keep.length!==r.estadioChecks.length){if(keep.length)r.estadioChecks=keep;else delete r.estadioChecks;r._m=Date.now();n++;}
+  });
+  _estHIdx=null;
+  if(n){save();mostrarSnackbar('↩ Destildado: vuelve a aparecer en Este mes','amber');}
+  _rapEstructPintar();
+}
 function _estMesRefrescar(){try{if(document.getElementById('page-vistas-mes')?.classList.contains('active'))renderVistasMes();else renderRevisar();}catch(e){}try{vistasNavInject('vistas-mes');}catch(e){}}
 function estMesVisto(key,ym){estadiosCfg().visto[key+'|'+ym]=true;_estSave();_estMesRefrescar();}
 function estMesNoVisto(key,ym){delete estadiosCfg().visto[key+'|'+ym];_estSave();_estMesRefrescar();}
@@ -7805,16 +7868,26 @@ function renderVistasMes(){
   const NM=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const [y,m]=ym.split('-').map(Number);
   const items=estMesItems(ym+'-15',true).concat(ym===hoyYM?finaSinSegundaItems(hoy):[]);
+  _estHIdx=null;
   const card=it=>{const o=it.o;const nl=o.lotes.length;
-    const nombres=o.verLotes?'<span class="muted"> ('+o.lotes.map(l=>hEsc(l.nombre)).join(', ')+')</span>':'';
-    const btn=o.visto?`<button class="btn bs bsm" onclick="estMesNoVisto('${hEsc(o.cult)}','${o.ym}')">↩ Mostrar de nuevo</button>`:`<button class="btn bp bsm" onclick="estMesVisto('${hEsc(o.cult)}','${o.ym}')">✔ Ya lo vi este mes</button>`;
-    return `<div style="border:1px solid var(--border);border-radius:var(--rl);background:var(--card);padding:12px 14px;margin-bottom:10px;${o.visto?'opacity:.55':''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:220px"><div style="font-weight:700;font-size:14px">🌾 ${hEsc(o.cult)} <span class="muted" style="font-weight:500">· ${nl} lote${nl===1?'':'s'}</span>${nombres}</div>${o.tareas.map(t=>`<div style="margin-top:5px;font-size:13px">• ${hEsc(t)}</div>`).join('')}</div>${btn}</div></div>`;};
+    if(o.verLotes){const nombres='<span class="muted"> ('+o.lotes.map(l=>hEsc(l.nombre)).join(', ')+')</span>';
+      return `<div style="border:1px solid var(--border);border-radius:var(--rl);background:var(--card);padding:12px 14px;margin-bottom:10px"><div style="font-weight:700;font-size:14px">🌾 ${hEsc(o.cult)} <span class="muted" style="font-weight:500">· ${nl} lote${nl===1?'':'s'}</span>${nombres}</div>${o.tareas.map(t=>`<div style="margin-top:5px;font-size:13px">• ${hEsc(t)}</div>`).join('')}</div>`;}
+    const filas=o.tareas.map((t,ti)=>{
+      const tq=hEsc(JSON.stringify(t));
+      const uv=estUnaVez(o.cult,t);
+      const pend=o.lotes.filter(l=>!estHechoDe(l.id,t,o.camp,o.ym,uv)),hech=o.lotes.map(l=>({l,h:estHechoDe(l.id,t,o.camp,o.ym,uv)})).filter(x=>x.h);
+      const vk=o.cult+'|'+ti,ver=!!_vmesVerHechos[vk];
+      const chP=l=>{const u=uv?'':estUltimaVez(l.id,t,o.camp);return `<button class="btn bs bsm" title="Abrir el relevamiento rápido de este lote${u?' · última vez revisado el '+u.split('-').reverse().join('/'):''}" style="padding:2px 9px;font-size:12px;margin:3px 4px 0 0" onclick="estLoteIr(${tq},'${l.id}')">${hEsc(l.nombre)}${u?' <span class="muted" style="font-size:10px">· últ. '+u.slice(8,10)+'/'+u.slice(5,7)+'</span>':''}</button>`;};
+      const chH=x=>`<button class="btn bs bsm" title="Revisado en el relevamiento del ${x.h.fecha.split('-').reverse().join('/')}" style="padding:2px 9px;font-size:12px;margin:3px 4px 0 0;opacity:.6" onclick="estLoteIr(${tq},'${x.l.id}')">✔ ${hEsc(x.l.nombre)} · ${x.h.fecha.slice(8,10)}/${x.h.fecha.slice(5,7)}</button>`;
+      const uvb=`<button class="btn bs bxs" style="font-size:10px;padding:1px 6px;margin-left:4px" title="${uv?'Alcanza con tildarla una vez: no se vuelve a pedir en los otros meses marcados. Tocá para que se pida en cada mes marcado.':'Se pide en cada mes marcado con 📅 (y solo en esos). Tocá si alcanza con hacerla una sola vez.'}" onclick="estUnaVezMes(${hEsc(JSON.stringify(o.cult))},${tq})">${uv?'1 sola vez':'↻ en cada mes marcado'}</button>`;
+      return `<div style="margin-top:10px;font-size:13px;${pend.length?'':'opacity:.6'}"><div>${pend.length?'•':'✔'} ${hEsc(t)}${uvb} <span class="muted" style="font-size:11px">· ${pend.length?pend.length+' lote'+(pend.length===1?'':'s')+' sin revisar'+(uv?'':' este mes'):'revisado en todos'}</span>${hech.length?` <a style="font-size:11px;cursor:pointer;text-decoration:underline" class="muted" onclick="vmesToggleHechos(${hEsc(JSON.stringify(vk))})">${ver?'ocultar revisados':'ver '+hech.length+' revisado'+(hech.length===1?'':'s')}</a>`:''}</div><div style="margin-left:12px">${pend.map(chP).join('')}${ver?hech.map(chH).join(''):''}</div></div>`;}).join('');
+    return `<div style="border:1px solid var(--border);border-radius:var(--rl);background:var(--card);padding:12px 14px;margin-bottom:10px"><div style="font-weight:700;font-size:14px">🌾 ${hEsc(o.cult)} <span class="muted" style="font-weight:500">· ${nl} lote${nl===1?'':'s'} · ${o.pend} pendiente${o.pend===1?'':'s'}</span></div><div class="muted" style="font-size:11px;margin-top:2px">Tocá un lote para abrir su relevamiento rápido y tildar la tarea en "Qué mirar".</div>${filas}</div>`;};
   const _fg=_faltasCargarAgrupadas(),_sg=lotesSinCultivoSig();
   const avisosHtml=(Object.keys(_fg).length||_sg.length)?`<div class="vaviso" style="background:var(--amber-bg);color:var(--amber);display:block;margin-bottom:12px">⚠️ <strong>Para controlar</strong> <span class="muted">(el detalle y el botón de cargar están en Para revisar)</span>${Object.entries(_fg).map(([k,v])=>`<div style="margin-left:10px;margin-top:3px">${hEsc(k)}: ${v.slice(0,10).map(hEsc).join(', ')}${v.length>10?' y '+(v.length-10)+' más':''}</div>`).join('')}${_sg.length?`<div style="margin-left:10px;margin-top:3px">🔜 Cambiaron de campaña sin cultivo definido: ${_sg.slice(0,10).map(x=>hEsc(x.lote.nombre)+' ('+hEsc(x.camp)+')').join(', ')}${_sg.length>10?' y '+(_sg.length-10)+' más':''}</div>`:''}<div style="margin-top:6px"><button class="btn bp bsm" onclick="navTo('revisar')">Ir a Para revisar</button></div></div>`:'';
   const _am=actMesItems(ym);
   const actHtml=_am.length?`<div style="border:1px solid var(--border);border-radius:var(--rl);background:var(--card);margin-bottom:12px"><div style="padding:10px 14px;font-weight:700">📌 Actividades y relevamientos con vencimiento en ${NM[m]} <span class="badge ${_am.some(x=>x.venc)?'bg-red':'bg-amber'}">${_am.length}</span></div>${_am.map(x=>{const o=x.o;const tipo=x.k==='rel'?'Relevamiento':(o.tipo||'Actividad');return `<div onclick="revisarAbrir('${x.k}','${o.id}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 14px;border-top:1px solid var(--border);font-size:12px${x.venc?';background:var(--red-bg)':''}"><span><strong>${hEsc(tipo)}</strong> · ${_dondeHTML(o,false)}${o.responsable?' · 👤 '+hEsc(o.responsable):''}</span><span style="white-space:nowrap;${x.venc?'color:var(--red);font-weight:700':''}">${x.venc?'🔴 venció el ':'vence el '}${x.f.split('-').reverse().join('/')}</span></div>`;}).join('')}</div>`:'';
   cont.innerHTML=avisosHtml+actHtml+`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button class="btn bs bsm" onclick="vmesMover(-1)">◀</button><strong style="font-size:16px;min-width:150px;text-align:center">${NM[m]} ${y}</strong><button class="btn bs bsm" onclick="vmesMover(1)">▶</button>${ym!==hoyYM?'<button class="btn bs bsm" onclick="vmesHoy()">Hoy</button>':''}</div>`
-    +`<div class="muted" style="font-size:12px;margin-bottom:12px">Campaña activa: <strong>${hEsc(getCampanaActiva()||'—')}</strong>. Los puntos salen de <strong>Estadios y alertas</strong> (botón 📅 de cada punto). Aparecen solo durante el mes que marcaste.</div>`
+    +`<div class="muted" style="font-size:12px;margin-bottom:12px">Campaña activa: <strong>${hEsc(getCampanaActiva()||'—')}</strong>. Los puntos salen de <strong>Estadios y alertas</strong> (botón 📅 de cada punto). Aparecen solo durante el mes que marcaste. Debajo de cada tarea están los lotes donde falta tildarla en un relevamiento: las de <strong>↻ en cada mes marcado</strong> se piden de nuevo en cada mes que marcaste con 📅; las de <strong>1 sola vez</strong>, tildadas una vez ya no se vuelven a pedir. Ninguna aparece en meses que no marcaste.</div>`
     +(items.length?items.map(card).join(''):`<div class="muted" style="padding:20px;text-align:center;border:1px dashed var(--border);border-radius:var(--rl)">No hay hitos marcados para ${NM[m]} en la campaña activa.</div>`);
 }
 const _estSinAc=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -7842,7 +7915,7 @@ function renderEstadios(){
       <input class="fi" style="flex:1;min-width:160px" value="${esc(e.d)}" placeholder="Descripción" onchange="estEdit(${i},'d',this.value)">
       <button class="btn bs bxs" onclick="estMover(${i},-1)" title="Subir">▲</button><button class="btn bs bxs" onclick="estMover(${i},1)" title="Bajar">▼</button><button class="btn bs bxs" onclick="estBorrar(${i})" title="Quitar" style="color:var(--red)">✕</button>
     </div>
-    ${(e.items||[]).map((t,j)=>{const ms=(e.ms||[])[j]||[];const k=i+'-'+j;return `<div style="margin-bottom:5px"><div style="display:flex;gap:6px;align-items:center"><input class="fi" style="flex:1;font-size:13px" value="${esc(t)}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estItemEdit(${i},${j},this.value)"><button class="btn ${ms.length?'bp':'bs'} bxs" style="white-space:nowrap" onclick="estMesAbrir('${k}')" title="Meses en que aparece en Para revisar">📅${ms.length?' '+_estMesTxt(ms):''}</button><button class="btn bs bxs" style="color:var(--red)" onclick="estItemBorrar(${i},${j})" title="Quitar este punto">✕</button></div>${_estAbierto===k?`<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px 2px">${_MES_N.map((n,m)=>m?`<button type="button" onclick="estItemMes(${i},${j},${m})" style="padding:6px 9px;border-radius:14px;border:1px solid ${ms.includes(m)?'var(--accent)':'var(--border)'};background:${ms.includes(m)?'var(--accent)':'var(--card)'};color:${ms.includes(m)?'#fff':'var(--text)'};font-size:12px;cursor:pointer">${n}</button>`:'').join('')}</div>`:''}</div>`;}).join('')}
+    ${(e.items||[]).map((t,j)=>{const ms=(e.ms||[])[j]||[];const k=i+'-'+j;return `<div style="margin-bottom:5px"><div style="display:flex;gap:6px;align-items:center"><input class="fi" style="flex:1;font-size:13px" value="${esc(t)}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estItemEdit(${i},${j},this.value)"><button class="btn ${ms.length?'bp':'bs'} bxs" style="white-space:nowrap" onclick="estMesAbrir('${k}')" title="Meses en que aparece en Para revisar">📅${ms.length?' '+_estMesTxt(ms):''}</button><button class="btn bs bxs" style="white-space:nowrap" onclick="estUnaVezIdx(${i},${j})" title="${estUnaVez(_estCult,t)?'Alcanza con tildarla una vez: no se vuelve a pedir en los otros meses marcados. Tocá para que se pida en cada mes marcado.':'Se pide en cada mes marcado con 📅 (y solo en esos). Tocá si alcanza con hacerla una sola vez.'}">${estUnaVez(_estCult,t)?'1 sola vez':'↻ cada mes marcado'}</button><button class="btn bs bxs" style="color:var(--red)" onclick="estItemBorrar(${i},${j})" title="Quitar este punto">✕</button></div>${_estAbierto===k?`<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px 2px">${_MES_N.map((n,m)=>m?`<button type="button" onclick="estItemMes(${i},${j},${m})" style="padding:6px 9px;border-radius:14px;border:1px solid ${ms.includes(m)?'var(--accent)':'var(--border)'};background:${ms.includes(m)?'var(--accent)':'var(--card)'};color:${ms.includes(m)?'#fff':'var(--text)'};font-size:12px;cursor:pointer">${n}</button>`:'').join('')}</div>`:''}</div>`;}).join('')}
     <input class="fi" style="width:100%;font-size:13px;border-style:dashed" placeholder="+ Escribir un punto nuevo (Enter para agregarlo)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estItemNuevo(${i},this.value)">
   </div>`).join('')+`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bp bsm" onclick="estAgregar()">+ Agregar estadio</button><button class="btn bs bsm" onclick="estRestaurar()">↺ Volver a los originales (${esc(_estCult)})</button></div>`;
 }
@@ -7884,9 +7957,12 @@ function _rapEstructPintar(){
       its.filter(x=>_esAlertaEst(x.t)).forEach(x=>{h+=`<div style="background:#fdecea;border:1px solid var(--red);color:var(--red);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;margin:2px 0 6px">${hEsc(x.t)}</div>`;});
       const rest=its.filter(x=>!_esAlertaEst(x.t));
       if(rest.length){
-        const hechos=rest.filter(x=>_rapChecks.includes(x.i)).length;
+        _estHIdx=null;const _cmp=getCampanaActiva(),_ck=(()=>{const l=DB.lotes.find(z=>z.id===_rapLote);return l?estadiosDeCultivo(rapCultivo(l)).key:'';})();
+        const _rf=((DB.relevamientos||[]).find(z=>z.id===_rapRelevId)||{}).fecha||hoyLocal(),_ym=_rf.slice(0,7);
+        rest.forEach(x=>{const uv=estUnaVez(_ck,x.t);x.prev=_rapChecks.includes(x.i)?null:estHechoDe(_rapLote,x.t,_cmp,_ym,uv,_rapRelevId);x.ult=(!x.prev&&!_rapChecks.includes(x.i)&&!uv)?estUltimaVez(_rapLote,x.t,_cmp):'';});
+        const hechos=rest.filter(x=>_rapChecks.includes(x.i)||x.prev).length;
         h+=`<button type="button" onclick="rapQMToggle()" style="width:100%;text-align:left;background:var(--accent-bg);border:none;border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;cursor:pointer;margin:2px 0 8px;color:var(--text)">👀 <strong>Qué mirar en ${hEsc(sel.k)}</strong> <span class="muted">· ${hechos}/${rest.length} revisados</span> <span style="float:right">${_rapQMOpen?'▴':'▾'}</span></button>`;
-        if(_rapQMOpen)h+=`<div style="margin:-4px 0 8px;padding:4px 8px;border:1px solid var(--border);border-radius:8px">${sel.d?`<div class="muted" style="font-size:11px;margin-bottom:2px">${hEsc(sel.d)}</div>`:''}`+rest.map(x=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;cursor:pointer;${_rapChecks.includes(x.i)?'opacity:.45;text-decoration:line-through':''}"><input type="checkbox" ${_rapChecks.includes(x.i)?'checked':''} onchange="rapCheck(${x.i})" style="margin-top:2px;width:18px;height:18px;flex-shrink:0"><span>${hEsc(x.t)}</span></label>`).join('')+`</div>`;
+        if(_rapQMOpen)h+=`<div style="margin:-4px 0 8px;padding:4px 8px;border:1px solid var(--border);border-radius:8px">${sel.d?`<div class="muted" style="font-size:11px;margin-bottom:2px">${hEsc(sel.d)}</div>`:''}`+rest.map(x=>x.prev?`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;cursor:pointer;opacity:.45"><input type="checkbox" checked onchange="rapDestildarPrevio(${hEsc(JSON.stringify(x.t))})" style="margin-top:2px;width:18px;height:18px;flex-shrink:0"><span><span style="text-decoration:line-through">${hEsc(x.t)}</span> <span style="font-size:11px">· revisado el ${x.prev.fecha.split('-').reverse().join('/')}</span></span></label>`:`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;cursor:pointer;${_rapChecks.includes(x.i)?'opacity:.45;text-decoration:line-through':''}"><input type="checkbox" ${_rapChecks.includes(x.i)?'checked':''} onchange="rapCheck(${x.i})" style="margin-top:2px;width:18px;height:18px;flex-shrink:0"><span>${hEsc(x.t)}${x.ult?` <span class="muted" style="font-size:11px;text-decoration:none">· última vez: ${x.ult.split('-').reverse().join('/')}</span>`:''}</span></label>`).join('')+`</div>`;
       }
       h+=_rapQEditHtml(sel);
     }else h+='<div style="height:6px"></div>';
@@ -7921,7 +7997,7 @@ function rapQEdNew(v){const e=_rapSelEst();v=String(v).trim();if(!e||!v)return;_
 function rapEstAbrir(){_rapEstAbierto=!_rapEstAbierto;_rapEstructPintar();}
 function rapEstadioSet(i){const e=_rapEstLista()[i];if(!e)return;const v=e.k;if(_rapEst!==v){_rapEst=v;_rapChecks=[];_rapQMOpen=false;}_rapEstAbierto=false;_rapQEdit=false;_rapEstructPintar();_rapPersist();}
 function rapQMToggle(){_rapQMOpen=!_rapQMOpen;_rapEstructPintar();}
-function rapCheck(i){const k=_rapChecks.indexOf(i);if(k>=0)_rapChecks.splice(k,1);else _rapChecks.push(i);_rapEstructPintar();_rapPersist();}
+function rapCheck(i){_estHIdx=null;const k=_rapChecks.indexOf(i);if(k>=0)_rapChecks.splice(k,1);else _rapChecks.push(i);_rapEstructPintar();_rapPersist();}
 function rapDiagSN(v){_rapDiagSN=(_rapDiagSN===v)?'':v;if(v==='no')_rapDiag=[];_rapEstructPintar();_rapPersist();if(v==='si'&&_rapDiagSN==='si'&&!_rapDiag.length)rapDiagPicker();}
 function rapDiagInt(i,n){if(_rapDiag[i]){_rapDiag[i].densidad=(_rapDiag[i].densidad===n)?'':n;if(_rapDiag[i].densidad==='Alta'&&!_rapProblema){_rapProblema=true;_rapProbPintar();mostrarSnackbar('Intensidad Alta: se marcó como ⚠️ problema','amber');}_rapEstructPintar();_rapPersist();}}
 function rapDiagQuitar(i){_rapDiag.splice(i,1);_rapEstructPintar();_rapPersist();}
@@ -16050,6 +16126,7 @@ function vistasRefrescarSuave(){
   else if(pg==='page-vistas-estado')vestOut();
   else if(pg==='page-vistas-tipo')vtipoOut();
   else if(pg==='page-vistas-cultivo')vculOut();
+  else if(pg==='page-vistas-mes')renderVistasMes();
 }
 function vistasRender(){vistasRefrescarSuave();}
 function vistasLimpiar(){
