@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v276</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v277</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -465,6 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
   </div>
   <div class="nav-sec">
     <span class="nav-lbl">Gestión</span>
+    <button class="nb" onclick="vmesHoy();navTo('vistas-mes')"><span>🎯</span> Este mes <span id="vmes-side-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;font-size:10px;font-weight:700;padding:0 6px;margin-left:4px"></span></button>
     <button class="nb" onclick="navTo('revisar')"><span>✅</span> Para revisar <span id="revisar-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;font-size:10px;font-weight:700;padding:0 6px;margin-left:4px"></span></button>
     <button class="nb" onclick="navTo('dashboard')"><span>📈</span> Reportes</button>
     <button class="nb" onclick="navTo('ot')"><span>📋</span> Órdenes de trabajo</button>
@@ -3021,6 +3022,10 @@ function actualizarBadgeRevisar(){
     const b=document.getElementById('revisar-badge');
     if(b){b.style.display=tot?'inline-block':'none';b.textContent=tot>99?'99+':tot;b.title=tot?tot+' cosas para revisar':'';}
   }catch(e){}
+  _vmesSideBadge();
+}
+function _vmesSideBadge(){
+  try{const n=parseInt(_vmesBadgeN(),10)||0;const b=document.getElementById('vmes-side-badge');if(b){b.style.display=n?'inline-block':'none';b.textContent=n>99?'99+':n;}}catch(e){}
 }
 let _badgeRevTimer=null;
 function badgeRevisarProgramar(ms){clearTimeout(_badgeRevTimer);_badgeRevTimer=setTimeout(()=>{actualizarBadgeRevisar();actualizarCampanitaTareas();},ms||1200);}
@@ -7780,7 +7785,17 @@ function _faltasCargarAgrupadas(){
   obligatoriasFaltantes().filter(f=>/^(siembra|cosecha)/.test(f.k)).forEach(f=>{const k=f.txt+' · '+f.cultivo+(f.plazo?' · debía estar antes del '+f.plazo.slice(8,10)+'/'+f.plazo.slice(5,7):'');(g[k]=g[k]||[]).push(f.lote.nombre);});
   return g;
 }
-function _vmesBadge(){let n=0;try{n=estMesItems().length+finaSinSegundaItems().length+Object.keys(_faltasCargarAgrupadas()).length+lotesSinCultivoSig().length;}catch(e){}return n?` <span class="badge bg-red" title="${n} cosa(s) para este mes">${n}</span>`:'';}
+// Pendientes (actividades y relevamientos programados) con vencimiento en el mes ym, más las ya vencidas si es el mes actual.
+function actMesItems(ym){
+  const hoy=hoyLocal(),esActual=ym===hoy.slice(0,7);const out=[];
+  (DB.actividades||[]).filter(a=>!a.borrado&&estadoDe(a)==='Pendiente').forEach(a=>{const f=a.fechaFin||a.fecha;if(!f)return;
+    if(f.slice(0,7)===ym||(esActual&&f<hoy))out.push({k:'act',o:a,f,venc:f<hoy});});
+  (DB.relevamientos||[]).filter(r=>!r.borrado&&r.estado!=='Borrador'&&!r.fecha).forEach(r=>{const f=r.fechaLimite||r.fechaInicio;if(!f)return;
+    if(f.slice(0,7)===ym||(esActual&&f<hoy))out.push({k:'rel',o:r,f,venc:f<hoy});});
+  return out.sort((a,b)=>a.f.localeCompare(b.f));
+}
+function _vmesBadgeN(){let n=0;try{n=estMesItems().length+finaSinSegundaItems().length+Object.keys(_faltasCargarAgrupadas()).length+lotesSinCultivoSig().length+actMesItems(hoyLocal().slice(0,7)).length;}catch(e){}return n;}
+function _vmesBadge(){let n=_vmesBadgeN();try{}catch(e){}return n?` <span class="badge bg-red" title="${n} cosa(s) para este mes">${n}</span>`:'';}
 let _vmesYM='';
 function vmesMover(n){const [y,m]=(_vmesYM||hoyLocal().slice(0,7)).split('-').map(Number);const d=new Date(y,m-1+n,1);_vmesYM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');renderVistasMes();}
 function vmesHoy(){_vmesYM='';renderVistasMes();}
@@ -7796,7 +7811,9 @@ function renderVistasMes(){
     return `<div style="border:1px solid var(--border);border-radius:var(--rl);background:var(--card);padding:12px 14px;margin-bottom:10px;${o.visto?'opacity:.55':''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:220px"><div style="font-weight:700;font-size:14px">🌾 ${hEsc(o.cult)} <span class="muted" style="font-weight:500">· ${nl} lote${nl===1?'':'s'}</span>${nombres}</div>${o.tareas.map(t=>`<div style="margin-top:5px;font-size:13px">• ${hEsc(t)}</div>`).join('')}</div>${btn}</div></div>`;};
   const _fg=_faltasCargarAgrupadas(),_sg=lotesSinCultivoSig();
   const avisosHtml=(Object.keys(_fg).length||_sg.length)?`<div class="vaviso" style="background:var(--amber-bg);color:var(--amber);display:block;margin-bottom:12px">⚠️ <strong>Para controlar</strong> <span class="muted">(el detalle y el botón de cargar están en Para revisar)</span>${Object.entries(_fg).map(([k,v])=>`<div style="margin-left:10px;margin-top:3px">${hEsc(k)}: ${v.slice(0,10).map(hEsc).join(', ')}${v.length>10?' y '+(v.length-10)+' más':''}</div>`).join('')}${_sg.length?`<div style="margin-left:10px;margin-top:3px">🔜 Cambiaron de campaña sin cultivo definido: ${_sg.slice(0,10).map(x=>hEsc(x.lote.nombre)+' ('+hEsc(x.camp)+')').join(', ')}${_sg.length>10?' y '+(_sg.length-10)+' más':''}</div>`:''}<div style="margin-top:6px"><button class="btn bp bsm" onclick="navTo('revisar')">Ir a Para revisar</button></div></div>`:'';
-  cont.innerHTML=avisosHtml+`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button class="btn bs bsm" onclick="vmesMover(-1)">◀</button><strong style="font-size:16px;min-width:150px;text-align:center">${NM[m]} ${y}</strong><button class="btn bs bsm" onclick="vmesMover(1)">▶</button>${ym!==hoyYM?'<button class="btn bs bsm" onclick="vmesHoy()">Hoy</button>':''}</div>`
+  const _am=actMesItems(ym);
+  const actHtml=_am.length?`<div style="border:1px solid var(--border);border-radius:var(--rl);background:var(--card);margin-bottom:12px"><div style="padding:10px 14px;font-weight:700">📌 Actividades y relevamientos con vencimiento en ${NM[m]} <span class="badge ${_am.some(x=>x.venc)?'bg-red':'bg-amber'}">${_am.length}</span></div>${_am.map(x=>{const o=x.o;const tipo=x.k==='rel'?'Relevamiento':(o.tipo||'Actividad');return `<div onclick="revisarAbrir('${x.k}','${o.id}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 14px;border-top:1px solid var(--border);font-size:12px${x.venc?';background:var(--red-bg)':''}"><span><strong>${hEsc(tipo)}</strong> · ${_dondeHTML(o,false)}${o.responsable?' · 👤 '+hEsc(o.responsable):''}</span><span style="white-space:nowrap;${x.venc?'color:var(--red);font-weight:700':''}">${x.venc?'🔴 venció el ':'vence el '}${x.f.split('-').reverse().join('/')}</span></div>`;}).join('')}</div>`:'';
+  cont.innerHTML=avisosHtml+actHtml+`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button class="btn bs bsm" onclick="vmesMover(-1)">◀</button><strong style="font-size:16px;min-width:150px;text-align:center">${NM[m]} ${y}</strong><button class="btn bs bsm" onclick="vmesMover(1)">▶</button>${ym!==hoyYM?'<button class="btn bs bsm" onclick="vmesHoy()">Hoy</button>':''}</div>`
     +`<div class="muted" style="font-size:12px;margin-bottom:12px">Campaña activa: <strong>${hEsc(getCampanaActiva()||'—')}</strong>. Los puntos salen de <strong>Estadios y alertas</strong> (botón 📅 de cada punto). Aparecen solo durante el mes que marcaste.</div>`
     +(items.length?items.map(card).join(''):`<div class="muted" style="padding:20px;text-align:center;border:1px dashed var(--border);border-radius:var(--rl)">No hay hitos marcados para ${NM[m]} en la campaña activa.</div>`);
 }
