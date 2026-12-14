@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v284</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v285</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -2260,9 +2260,9 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 </div>
 
 <!-- ══ MODAL LOTE ══ -->
-<div class="mo" id="modal-prod-uso">
+<div class="mo" id="modal-prod-temp">
   <div class="modal" style="max-width:560px">
-    <div class="mh"><span class="mt">📅 Uso y temporada de los productos</span><button class="mx" onclick="closeModal('modal-prod-uso')">✕</button></div>
+    <div class="mh"><span class="mt">📅 Uso y temporada de los productos</span><button class="mx" onclick="closeModal('modal-prod-temp')">✕</button></div>
     <div class="mb" style="max-height:68vh;overflow:auto"><div class="muted" style="font-size:12px;margin-bottom:8px">Así la app te avisa del precio solo cuando hace falta: los de todo el año siempre, los de temporada cuando se acerca su época, y los pausados nunca.</div><div id="pu-body"></div></div>
     <div class="mf"><button class="btn bs" onclick="prodUsoSugerirTodo()">✨ Sugerir según mi historial</button><button class="btn bp" onclick="prodUsoGuardar()">Guardar</button></div>
   </div>
@@ -3370,7 +3370,7 @@ function prodTempAbrir(){
   const ps=(DB.productos||[]).slice().sort((a,b)=>(a.tipo||'').localeCompare(b.tipo||'')||_normS(a.nombre).localeCompare(_normS(b.nombre),'es'));
   const mo=v=>MESES_C.map((m,i)=>`<option value="${i+1}"${v===i+1?' selected':''}>${m}</option>`).join('');
   document.getElementById('pu-body').innerHTML='<table class="cstbl" style="font-size:12px"><thead><tr><th>Producto</th><th>Uso</th><th>Temporada</th></tr></thead><tbody>'+ps.map(pr=>`<tr data-id="${pr.id}"><td><strong>${hEsc(pr.nombre)}</strong><div class="muted" style="font-size:10px">${hEsc(pr.tipo||'')}</div></td><td><select class="fi pu-uso" onchange="this.closest('tr').querySelector('.pu-t').style.display=this.value==='temp'?'':'none'" style="padding:4px"><option value="">Sin definir</option><option value="anio"${pr.uso==='anio'?' selected':''}>Todo el año</option><option value="temp"${pr.uso==='temp'?' selected':''}>Por temporada</option><option value="pausa"${pr.uso==='pausa'?' selected':''}>Pausado</option></select></td><td><span class="pu-t" style="display:${pr.uso==='temp'?'':'none'};white-space:nowrap"><select class="fi pu-d" style="padding:4px;width:62px">${mo(pr.mesDesde||10)}</select> a <select class="fi pu-h" style="padding:4px;width:62px">${mo(pr.mesHasta||1)}</select></span></td></tr>`).join('')+'</tbody></table>';
-  openModal('modal-prod-uso');
+  openModal('modal-prod-temp');
 }
 function prodUsoSugerirTodo(){
   let n=0;
@@ -3390,7 +3390,7 @@ function prodUsoGuardar(){
     pr.uso=u;
     if(u==='temp'){pr.mesDesde=parseInt(tr.querySelector('.pu-d').value);pr.mesHasta=parseInt(tr.querySelector('.pu-h').value);}else{delete pr.mesDesde;delete pr.mesHasta;}
   });
-  save();closeModal('modal-prod-uso');
+  save();closeModal('modal-prod-temp');
   try{renderProductos();}catch(e){}
   if(document.getElementById('page-revisar')?.classList.contains('active'))renderRevisar();
   mostrarSnackbar('✅ Guardado','green');
