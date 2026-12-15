@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v290</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v291</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -11609,7 +11609,22 @@ function otlRender(rec){
         <td class="mono" style="font-size:14px;font-weight:700;color:var(--accent2);white-space:nowrap;padding:7px 10px">${fmt(t.valor)} ${hEsc(t.unidad)}</td>
         <td class="no-print" style="text-align:center;padding:7px 4px"><button onclick="otlQuitarProd('${rid}',${bi},${p._i})" title="Quitar este producto" style="background:none;border:none;color:var(--red,#c0392b);cursor:pointer;font-size:14px">✕</button></td></tr>`;
     }).join('');
-    return`<table class="ot-prod-tabla" style="width:100%;border-collapse:collapse;table-layout:fixed"><col class="col-orden"><col class="col-prod"><col class="col-dosis"><col class="col-total"><col class="no-print" style="width:6%"><thead><tr style="background:var(--bg2)">${thC('Orden de carga')}${th('Producto')}${th('Dosis / ha')}${th(etq)}<th class="no-print"></th></tr></thead><tbody>${filas}</tbody></table>`;
+    return`<table class="ot-prod-tabla" style="width:100%;border-collapse:collapse;table-layout:fixed"><col class="col-orden"><col class="col-prod"><col class="col-dosis"><col class="col-total"><col class="no-print" style="width:6%"><thead><tr style="background:var(--bg2)">${thC('Orden de carga')}${th('Producto')}${th('Dosis / ha')}${th(etq)}<th class="no-print"></th></tr></thead><tbody>${filas}</tbody></table>
+      <div class="no-print" style="padding:6px 10px;border-top:1px solid var(--border)">
+        <button class="btn bs bxs" onclick="otlToggleAdd(${bi})">+ Agregar producto</button>
+        <div id="otl-add-${bi}" data-ha="${ha}" style="display:none;margin-top:6px">
+          <div class="rf" style="gap:6px;flex-wrap:wrap;align-items:center">
+            <select id="otl-add-prod-${bi}" class="fi" style="width:220px;font-size:12px"><option value="">Producto...</option>${productosOrdenados().map(pr=>`<option value="${pr.id}">${hEsc(pr.nombre)}</option>`).join('')}</select>
+            <input type="number" id="otl-add-dosis-${bi}" class="fi" placeholder="Dosis/ha" step="0.0001" style="width:86px;font-size:12px" oninput="otlAddSync(${bi},'dosis')">
+            <select id="otl-add-uni-${bi}" class="fi" style="width:110px;font-size:12px" onchange="otlAddSync(${bi},'dosis')">${_OTL_UNIDADES.map(u=>`<option>${hEsc(u)}</option>`).join('')}</select>
+            <span class="muted" style="font-size:11px">o total</span>
+            <input type="number" id="otl-add-total-${bi}" class="fi" placeholder="Total" step="0.01" style="width:86px;font-size:12px" oninput="otlAddSync(${bi},'total')">
+            <span class="muted" id="otl-add-totlbl-${bi}" style="font-size:11px">L</span>
+            <button class="btn bp bxs" onclick="otlAgregarProd('${rid}',${bi})">Agregar</button>
+            <button class="btn bs bxs" onclick="otlToggleAdd(${bi})">Cancelar</button>
+          </div>
+        </div>
+      </div>`;
   };
   const detalle=bloques.map((b,bi)=>{
     const porCampo={};
@@ -11677,6 +11692,32 @@ function otlEditDosis(id,bi,pi,v){
   const b=otlBloques(rec.libre)[bi];if(!b||!b.prods[pi])return;
   b.prods[pi].dosis=n;if(rec.totDecl)delete rec.totDecl[b.prods[pi].pid];
   _otlSyncOrigen(rec,bi);_otlTrasEditar(rec);
+}
+function otlToggleAdd(bi){
+  const box=document.getElementById('otl-add-'+bi);
+  if(box){box.style.display=box.style.display==='none'?'block':'none';try{prodSelectMejorar(document.getElementById('otl-add-prod-'+bi));}catch(e){}}
+}
+function otlAddSync(bi,desde){
+  const box=document.getElementById('otl-add-'+bi);const ha=parseFloat(box?.dataset.ha)||0;
+  const uni=document.getElementById('otl-add-uni-'+bi)?.value;const f=convUnidad(uni).f||1;
+  const di=document.getElementById('otl-add-dosis-'+bi),ti=document.getElementById('otl-add-total-'+bi);
+  if(!ha||!di||!ti)return;
+  if(desde==='total'){const t=parseFloat(ti.value);di.value=t>0?fmtDosis(t/(ha*f),uni):'';}
+  else{const d=parseFloat(di.value);ti.value=d>0?_fmtN(d*ha*f,2):'';}
+  const lb=document.getElementById('otl-add-totlbl-'+bi);if(lb)lb.textContent=convUnidad(uni).base;
+}
+function otlAgregarProd(id,bi){
+  const rec=_otlRec(id);if(!rec)return;const b=otlBloques(rec.libre)[bi];if(!b)return;
+  const pid=document.getElementById('otl-add-prod-'+bi)?.value;
+  const dosis=parseFloat(document.getElementById('otl-add-dosis-'+bi)?.value);
+  const unidad=document.getElementById('otl-add-uni-'+bi)?.value||'L/ha';
+  if(!pid){mostrarSnackbar('⚠️ Elegí un producto');return;}
+  if(!(dosis>0)){mostrarSnackbar('⚠️ Dosis inválida');return;}
+  const ex=b.prods.find(x=>x.pid===pid);
+  if(ex){ex.dosis=redondDosis(dosis,unidad);ex.unidad=unidad;}else b.prods.push({pid,dosis:redondDosis(dosis,unidad),unidad});
+  if(rec.totDecl)delete rec.totDecl[pid];
+  _otlSyncOrigen(rec,bi);_otlTrasEditar(rec);
+  mostrarSnackbar('✅ Producto '+(ex?'actualizado':'agregado'));
 }
 function otlQuitarProd(id,bi,pi){
   const rec=_otlRec(id);if(!rec)return;const b=otlBloques(rec.libre)[bi];if(!b||!b.prods[pi])return;
