@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v294</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v297</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1826,7 +1826,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
           <span class="muted" style="font-size:10px;display:block;margin-top:2px">Sin fecha queda Pendiente — lo normal cuando estás planificando.</span>
         </div>
         <div class="field"><label>Campaña</label>
-          <select id="tl-act-camp" class="fi"><option value="">Seleccioná...</option></select>
+          <select id="tl-act-camp" class="fi" onchange="tlMasivaActualizarLotes()"><option value="">Seleccioná...</option></select>
           <span id="tl-act-camp-hint" class="muted" style="font-size:10px;display:none;margin-top:2px"></span>
         </div>
         <div id="tl-act-extra"></div>
@@ -1947,6 +1947,17 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 </div>
 
 <!-- ══ MODAL CULTIVO ══ -->
+<div class="mo" id="modal-cult-unif">
+  <div class="modal" style="max-width:420px">
+    <div class="mh"><span class="mt">🔀 Unir cultivos</span><button class="mx" onclick="closeModal('modal-cult-unif')">✕</button></div>
+    <div class="mb">
+      <div id="cu-txt" style="font-size:13px;margin-bottom:8px"></div>
+      <div class="field"><label>Pasarlo a este cultivo</label><select id="cu-dest" class="fi"></select></div>
+      <div class="muted" style="font-size:12px">Los lotes (de todas las campañas), relevamientos y actividades que tenían el cultivo viejo pasan al elegido, y el viejo se saca de la lista. Si los dos tienen tarifas o fechas de cierre cargadas, se queda con las del cultivo elegido.</div>
+    </div>
+    <div class="mf"><button class="btn bs" onclick="closeModal('modal-cult-unif')">Cancelar</button><button class="btn bp" onclick="cultUnifHacer()">Unir</button></div>
+  </div>
+</div>
 <div class="mo" id="modal-cultivo">
   <div class="modal" style="max-width:380px">
     <div class="mh"><span class="mt" id="mcult-title">Nuevo cultivo</span><button class="mx" onclick="closeModal('modal-cultivo')">✕</button></div>
@@ -2690,6 +2701,7 @@ let DB=(()=>{try{return JSON.parse(localStorage.getItem(SK))||ddb();}catch{retur
   if(!Array.isArray(DB.campanas))DB.campanas=def.campanas;
   if(!DB.loteCultivos||typeof DB.loteCultivos!=='object')DB.loteCultivos={};
   if(!DB.loteSinCultivo||typeof DB.loteSinCultivo!=='object')DB.loteSinCultivo={};
+  if(!DB.loteDestino||typeof DB.loteDestino!=='object')DB.loteDestino={};
   if(!DB.campanaActiva)DB.campanaActiva=(DB.campanas||[]).slice(-1)[0]||'2025/26';
   if(!Array.isArray(DB.subcoadyuvantes))DB.subcoadyuvantes=[];
   if(!Array.isArray(DB.tareasRecurrentes))DB.tareasRecurrentes=[];
@@ -3157,7 +3169,7 @@ function obligatoriasFaltantes(){
   // Campaña anterior que quedó sin cosechar (el lote sigue ahí hasta que cargues la cosecha)
   {const cs=(DB.campanas||[]).slice().sort((a,b)=>aniosDeCampana(a)[0]-aniosDeCampana(b)[0]);const ia=cs.indexOf(camp);const prev=ia>0?cs[ia-1]:null;
   if(prev)lotesDeCamp(prev).forEach(l=>{
-    const roles=cultivosRolDeLote(l.id,prev).filter(r=>r.rol!=='cob'&&!esBarbecho(r.cultivo));if(!roles.length)return;
+    const roles=cultivosRolDeLote(l.id,prev).filter(r=>r.rol!=='cob'&&!esBarbecho(r.cultivo)&&!esForrajeRol(l.id,prev,r));if(!roles.length)return;
     if((DB.cierreOverride||{})[l.id+'||'+prev]||cosechaRealLote(l.id,prev))return;
     const hizo=l.noHizo||{};const cosR=planItemsDeLote(l.id,prev).filter(i=>i.tipo==='Cosecha'&&i.estado==='Realizada').length;
     roles.forEach((r,idx)=>{
@@ -3233,7 +3245,8 @@ function lotesSinCultivoSig(){
   (DB.lotes||[]).forEach(l=>{
     for(let i=ia;i<cs.length-1;i++){
       const c=cs[i],n=cs[i+1];
-      const cierre=(DB.cierreOverride||{})[l.id+'||'+c]||cosechaRealLote(l.id,c);
+      const _fo=cierreSoloForraje(l.id,c);
+      const cierre=(DB.cierreOverride||{})[l.id+'||'+c]||cosechaRealLote(l.id,c)||((_fo&&_fo<=hoyLocal())?_fo:null);
       if(!cierre)break;
       lotesExpandCamp([l],n).forEach(x=>{
         if(!cultivosRolDeLote(x.id,n).length&&!(DB.loteSinCultivo||{})[x.id+'||'+n])out.push({lote:x,camp:n,desde:cierre});
@@ -5526,10 +5539,33 @@ function lotesExpandCamp(lista,camp){
 }
 // Lotes elegibles al cargar una actividad/relevamiento: las partes si está dividido en esa campaña, si no el lote entero
 function lotesElegibles(camp){
-  const ps=partesLista().filter(p=>p.camp===(camp||getCampanaActiva()));
+  camp=camp||getCampanaActiva();
+  const todas=partesLista(),ps=todas.filter(p=>p.camp===camp);
+  const act=getCampanaActiva(),ym=hoyLocal().slice(0,7);
   // Si el lote está dividido en esa campaña, solo se eligen sus partes (el lote entero ya está cubierto por ellas)
-  const out=[];DB.lotes.forEach(l=>{const mis=ps.filter(p=>p.parteDe===l.id);if(mis.length)mis.forEach(p=>out.push(p));else out.push(l);});
+  const out=[];DB.lotes.forEach(l=>{
+    let mis=ps.filter(p=>p.parteDe===l.id);
+    // El lote puede seguir todavía en la campaña anterior a la activa (no cerró): si lo dividiste ahí, se elige por partes
+    if(!mis.length&&camp===act){try{const cv=loteCampanaEnMes(l,ym);if(cv&&cv!==camp)mis=todas.filter(p=>p.parteDe===l.id&&p.camp===cv);}catch(e){}}
+    if(mis.length)mis.forEach(p=>out.push(p));else out.push(l);
+  });
   return out;
+}
+// Campaña con la que se cargan los registros de ese lote: la de la parte si se eligió una parte; si no, la activa
+function campDeLote(l){if(typeof l==='string')l=_findLote(x=>x.id===l);return(l&&l.parteDe&&l.camp)?l.camp:getCampanaActiva();}
+// Filtros de "Lote": cada lote y, justo debajo, sus partes (de cualquier campaña). Elegir el lote entero incluye a todas sus partes; elegir una parte, solo esa.
+function lotesOptsConPartes(lotes){
+  const ps=partesLista(),out=[];
+  lotes.forEach(l=>{out.push(l);ps.filter(p=>p.parteDe===l.id).sort((a,b)=>(a.camp||'').localeCompare(b.camp||'')||naturalCmp(a.parteNombre||'',b.parteNombre||'')).forEach(p=>out.push(p));});
+  return out;
+}
+function loteOptLabel(l){
+  const cli=DB.clientes.find(x=>x.id===l.clienteId);
+  return (l.parteDe?'↳ '+l.nombre+' · '+l.ha+' ha ('+l.camp+')':l.nombre)+(cli?' — '+cli.nombre:'');
+}
+function loteSelOk(sel,loteId){ // sel: array o Set de ids elegidos en el filtro
+  const has=sel instanceof Set?(x=>sel.has(x)):(x=>sel.includes(x));
+  return has(loteId)||has(loteBaseId(loteId));
 }
 // Todos los ids que pertenecen a un lote: él mismo y sus partes de cualquier campaña
 function famIdsLote(loteId){const st=new Set([loteId]);(DB.lotePartes||[]).forEach(pt=>{if(pt.parteDe===loteId)st.add(pt.id);});return st;}
@@ -6535,6 +6571,28 @@ function cultivosRolDeLote(loteId,camp){
   return out;
 }
 const ROL_LABEL={'1':'1ª','2':'2ª','cob':'cobertura'};
+// DESTINO del cultivo de 1ª / 2ª en un lote y campaña: 'grano' (por defecto) o 'forraje' (pastoreo, rollo, heno, diferido).
+// El forraje no tiene una fecha de cosecha: no exige cargar Cosecha para cerrar la campaña, y no entra en los promedios de rinde de grano.
+// (La cobertura no es un destino: va en su casillero 🌱 Cobertura.)  Lugar para un rinde de forraje (kg MS/ha): DB.loteForraje — por ahora sin usar.
+function getDestinoLote(loteId,camp,rol){return((DB.loteDestino||{})[loteId+'||'+camp+'||'+rol])==='forraje'?'forraje':'grano';}
+function setDestinoLote(loteId,camp,rol,v){
+  if(!DB.loteDestino)DB.loteDestino={};const k=loteId+'||'+camp+'||'+rol;
+  if(v==='forraje')DB.loteDestino[k]='forraje';else delete DB.loteDestino[k];
+  save();mostrarSnackbar(v==='forraje'?'🐄 Destino: forraje (no exige cosecha)':'🌾 Destino: grano','blue');
+}
+function esForrajeRol(loteId,camp,r){return r.rol!=='cob'&&getDestinoLote(loteId,camp,r.rol)==='forraje';}
+// Cultivos del lote que SÍ necesitan una Cosecha (1ª/2ª de grano; no cobertura, no barbecho, no forraje)
+function rolesCosecha(loteId,camp){
+  {const ps=String(loteId).indexOf('#')>0?[]:partesDeLote(loteId,camp);
+   if(ps.length)return ps.flatMap(pt=>rolesCosecha(pt.id,camp));}
+  return cultivosRolDeLote(loteId,camp).filter(r=>r.rol!=='cob'&&!esBarbecho(r.cultivo)&&getDestinoLote(loteId,camp,r.rol)!=='forraje');
+}
+// Lote con cultivo pero TODO forraje: la campaña se cierra al final (o en la fecha "hasta cuándo" que le pongas a mano)
+function cierreSoloForraje(loteId,camp){
+  if(!cultivosRolDeLote(loteId,camp).some(r=>r.rol!=='cob'&&!esBarbecho(r.cultivo)))return null;
+  if(rolesCosecha(loteId,camp).length)return null;
+  return aniosDeCampana(camp)[1]+'-06-30';
+}
 // Opciones {value,label} para un multiselect de Cultivo con ranura — junta lo
 // cargado en TODOS los lotes para la campaña (o campañas) dada(s).
 function opcionesCultivoRol(camps){
@@ -6562,7 +6620,7 @@ function loteTieneCultivoRol(loteId,camp,value){
 // cuándo cierra. Un lote puntual puede pisar ese default con una fecha real
 // (DB.cierreOverride) cuando la cosecha se corrió ese año en particular.
 function cultivoGobernanteDeLote(loteId,camp){
-  const roles=cultivosRolDeLote(loteId,camp);
+  const roles=cultivosRolDeLote(loteId,camp).filter(r=>!esForrajeRol(loteId,camp,r));
   const seg=roles.find(r=>r.rol==='2');
   if(seg)return{cultivo:seg.cultivo,esSegunda:true};
   const uno=roles.find(r=>r.rol==='1');
@@ -6598,7 +6656,8 @@ function cierreTeoricoRol(cultivo,rol,camp){
 function cosechaRealLote(loteId,camp){
   {const ps=String(loteId).indexOf('#')>0?[]:partesDeLote(loteId,camp);
    if(ps.length){const f=ps.map(pt=>cosechaRealLote(pt.id,camp));return f.every(Boolean)?f.sort()[f.length-1]:null;}}
-  const need=Math.max(1,cultivosRolDeLote(loteId,camp).filter(r=>r.rol!=='cob'&&!esBarbecho(r.cultivo)).length);
+  if(cierreSoloForraje(loteId,camp))return null; // solo forraje: no hay cosecha
+  const need=Math.max(1,rolesCosecha(loteId,camp).length);
   const cos=planItemsDeLote(loteId,camp).filter(i=>i.tipo==='Cosecha'&&i.estado==='Realizada').map(i=>i.real||i.fecha||i.fechaFin||'').filter(Boolean).sort();
   return cos.length>=need?cos[cos.length-1]:null;
 }
@@ -6611,6 +6670,7 @@ function fechaCierreAlertaLote(loteId,camp){
 function fechaCierreCampanaLote(loteId,camp){
   const over=(DB.cierreOverride||{})[loteId+'||'+camp];if(over)return over;
   const real=cosechaRealLote(loteId,camp);if(real)return real;
+  {const fo=cierreSoloForraje(loteId,camp);if(fo)return fo;}
   const teo=fechaCierreDefaultLote(loteId,camp),act=getCampanaActiva();
   if(teo&&act&&teo<aniosDeCampana(act)[0]+'-07-01')return teo;
   return null;
@@ -6687,6 +6747,7 @@ function setCultivoCobDeLote(loteId,camp,cultivo){
 }
 let _loteDetailCtx={loteId:'',cliId:'',campoId:''};
 function loteSetCult1(val){setCultivoDeLote(_loteDetailCtx.loteId,getCampanaActiva(),val,undefined);mostrarSnackbar('✅ Cultivo actualizado: '+val,'blue');}
+function loteSetDest(rol,v){setDestinoLote(_loteDetailCtx.loteId,getCampanaActiva(),rol,v);}
 function loteSetCult2(val){setCultivoDeLote(_loteDetailCtx.loteId,getCampanaActiva(),undefined,val);mostrarSnackbar('✅ Cultivo 2da: '+(val||'—'),'blue');}
 
 // ══ CLIENTES ══
@@ -7717,7 +7778,7 @@ function pendFilaRevisar(q){
 
 // ══ RELEVAMIENTO RÁPIDO (celu): elegir lote → foto / audio / video → guardar. Se completa después en la compu. ══
 let _rapLote=null;
-function rapCultivo(l){try{return getCultivoDeLote(l.id,getCampanaActiva())||'';}catch(e){return '';}}
+function rapCultivo(l){try{return getCultivoDeLote(l.id,campDeLote(l))||'';}catch(e){return '';}}
 function rapIniciar(){
   if(_rapLote&&document.getElementById('rap-carga').style.display!=='none'){return;} // quedó a medias: se retoma
   rapMostrarSel();
@@ -8094,7 +8155,7 @@ function _rapEstructPintar(){
       its.filter(x=>_esAlertaEst(x.t)).forEach(x=>{h+=`<div style="background:#fdecea;border:1px solid var(--red);color:var(--red);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;margin:2px 0 6px">${hEsc(x.t)}</div>`;});
       const rest=its.filter(x=>!_esAlertaEst(x.t));
       if(rest.length){
-        const _lo=_findLote(z=>z.id===_rapLote);const _cm=getCampanaActiva();
+        const _lo=_findLote(z=>z.id===_rapLote);const _cm=campDeLote(_lo);
         rest.forEach(x=>{x.u=((sel.ms||[])[x.i]||[]).includes(13);const rv=_lo?qmRevisiones(_lo.id,x.t,_cm,_rapRelevId):[];x.prev=rv.length?rv[rv.length-1].fecha:'';x.prevOk=x.u&&!!x.prev;});
         const hechos=rest.filter(x=>_rapChecks.includes(x.i)||x.prevOk).length;
         h+=`<button type="button" onclick="rapQMToggle()" style="width:100%;text-align:left;background:var(--accent-bg);border:none;border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;cursor:pointer;margin:2px 0 8px;color:var(--text)">👀 <strong>Qué mirar en ${hEsc(sel.k)}</strong> <span class="muted">· ${hechos}/${rest.length} revisados</span> <span style="float:right">${_rapQMOpen?'▴':'▾'}</span></button>`;
@@ -8136,7 +8197,7 @@ function rapQMToggle(){_rapQMOpen=!_rapQMOpen;_rapEstructPintar();}
 // Destilda en los relevamientos anteriores una tarea "1 sola vez" (vuelve a aparecer como pendiente).
 function rapDestildarPrevio(i){
   const e=_rapSelEst();const l=_findLote(z=>z.id===_rapLote);if(!e||!l)return;const t=e.items[i];
-  qmRevisiones(l.id,t,getCampanaActiva(),_rapRelevId).forEach(x=>{const r=x.r;r.estadioChecks=(r.estadioChecks||[]).filter(n=>n!==x.i);if(!r.estadioChecks.length)delete r.estadioChecks;});
+  qmRevisiones(l.id,t,campDeLote(l),_rapRelevId).forEach(x=>{const r=x.r;r.estadioChecks=(r.estadioChecks||[]).filter(n=>n!==x.i);if(!r.estadioChecks.length)delete r.estadioChecks;});
   save();_rapEstructPintar();try{_estMesRefrescar();}catch(er){}
 }
 // Catálogo de medidas: si el punto de "Qué mirar" nombra algo medible, el casillero pide un NÚMERO con su unidad (queda para análisis).
@@ -8258,7 +8319,7 @@ function _rapPersist(){
     {const sn=_pvSnap('rap');if(sn.length)r.pendientesVistos=sn;else delete r.pendientesVistos;}
   }else{
     if(!_relevAdj.length&&!obs&&!_rapProblema&&!_PV.rap.ids.size&&!_rapEst&&!_rapDiagSN)return;
-    const c=DB.campos.find(x=>x.id===l.campoId),k=DB.clientes.find(x=>x.id===l.clienteId),camp=getCampanaActiva();
+    const c=DB.campos.find(x=>x.id===l.campoId),k=DB.clientes.find(x=>x.id===l.clienteId),camp=campDeLote(l);
     r={id:uid(),fecha:hoyLocal(),fechaInicio:null,fechaLimite:null,campaña:camp,cultivo:rapCultivo(l),
       clienteId:l.clienteId,campoId:l.campoId,loteId:l.id,clienteNombre:k?.nombre||'',campoNombre:c?.nombre||'',loteNombre:l.nombre||'',loteHa:l.ha||0,
       malezas:[],productos:[],obs,adjuntos:_relevAdj.map(a=>({...a})),estado:'Relevado',borradorTs:null,
@@ -9128,6 +9189,7 @@ function rLoteComboRender(q){
 function rLoteComboSelect(loteId){
   const l=_findLote(x=>x.id===loteId);if(!l)return;
   document.getElementById('r-lote').value=loteId;
+  if(l.parteDe&&l.camp){const rc=document.getElementById('r-camp');if(rc&&[...rc.options].some(o=>o.value===l.camp))rc.value=l.camp;}
   document.getElementById('r-cli').value=l.clienteId;
   document.getElementById('r-campo').value=l.campoId;
   const campo=DB.campos.find(c=>c.id===l.campoId);
@@ -10888,7 +10950,7 @@ function getFiltrados(){
     if(camps.size && !camps.has(r.campaña))return false;
     if(cliIds.size && !cliIds.has(r.clienteId))return false;
     if(campoIds.size && !campoIds.has(r.campoId))return false;
-    if(loteIds.size && !loteIds.has(r.loteId))return false;
+    if(loteIds.size && !loteSelOk(loteIds,r.loteId))return false;
     if(cults.size && !cults.has(baseCultivo(r.cultivo)))return false;
     if(fBarbecho==='si' && !esBarbecho(r.cultivo))return false;
     if(fBarbecho==='no' && esBarbecho(r.cultivo))return false;
@@ -11044,10 +11106,7 @@ function renderRelev(){
   let lotesDisponibles=DB.lotes;
   if(campoIdsSel.size)lotesDisponibles=lotesDisponibles.filter(l=>campoIdsSel.has(l.campoId));
   else if(cliIdsSel.size)lotesDisponibles=lotesDisponibles.filter(l=>cliIdsSel.has(l.clienteId));
-  const loteOpts=lotesDisponibles.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre)).map(l=>{
-    const _cli=DB.clientes.find(x=>x.id===l.clienteId);
-    return{value:l.id,label:l.nombre+(_cli?' — '+_cli.nombre:'')};
-  });
+  const loteOpts=lotesOptsConPartes(lotesDisponibles.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre))).map(l=>({value:l.id,label:loteOptLabel(l)}));
   mselRender('msel-lote','f-lote-vals','Lote',loteOpts,()=>renderRelev());
   // Poblar filtro cultivo (multiselect)
   const cultOpts=[...new Set(DB.relevamientos.map(r=>baseCultivo(r.cultivo)).filter(Boolean))].sort().map(v=>({value:v,label:v}));
@@ -12461,7 +12520,7 @@ function tlMasivaActualizarLotes(){
   const campParaCultivo=document.getElementById('tl-masiva-cultivo-camp')?.value||getCampanaActiva();
   const cont=document.getElementById('tl-masiva-lote-lista');
   if(!cliIds.size&&!campoIds.size&&!cultivos.size&&!vacioMes){cont.innerHTML='<div class="muted" style="font-size:11px">Elegí Cliente, Campo, Cultivo y/o "vacíos en un mes" para ver lotes — se combinan entre sí.</div>';return;}
-  let lotes=DB.lotes.slice();
+  let lotes=lotesExpandCamp(DB.lotes,document.getElementById('tl-act-camp')?.value||campParaCultivo); // los lotes divididos en esa campaña se ofrecen por partes
   if(cliIds.size)lotes=lotes.filter(l=>cliIds.has(l.clienteId));
   if(campoIds.size)lotes=lotes.filter(l=>campoIds.has(l.campoId));
   if(cultivos.size){
@@ -13306,7 +13365,9 @@ function actLoteComboRender(){
 }
 function actLoteComboSelect(loteId){
   const l=_findLote(x=>x.id===loteId);if(!l)return;
-  document.getElementById('act-lote-id').value=loteId;aplEstadioAviso();
+  document.getElementById('act-lote-id').value=loteId;
+  if(l.parteDe&&l.camp){const ac=document.getElementById('act-camp');if(ac&&[...ac.options].some(o=>o.value===l.camp))ac.value=l.camp;}
+  aplEstadioAviso();
   const campo=DB.campos.find(c=>c.id===l.campoId);
   const cli=DB.clientes.find(c=>c.id===l.clienteId);
   document.getElementById('act-lote-txt').value=`${l.nombre} — ${campo?.nombre||'?'} — ${cli?.nombre||'?'}`;
@@ -14071,7 +14132,7 @@ function renderActividadesMaster(){
   let lotesDisp=DB.lotes;
   if(fCampos.length)lotesDisp=lotesDisp.filter(l=>fCampos.includes(l.campoId));
   else if(fClis.length)lotesDisp=lotesDisp.filter(l=>fClis.includes(l.clienteId));
-  msRender('act-m-lote',lotesDisp.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre)).map(l=>{const cli=DB.clientes.find(x=>x.id===l.clienteId);return{value:l.id,label:l.nombre+(cli?' — '+cli.nombre:'')};}),'Lote',()=>renderActividadesMaster());
+  msRender('act-m-lote',lotesOptsConPartes(lotesDisp.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre))).map(l=>({value:l.id,label:loteOptLabel(l)})),'Lote',()=>renderActividadesMaster());
   const fLotes=msValues('act-m-lote');
   const cultSet=new Set();
   DB.relevamientos.forEach(r=>{if(r.cultivo)cultSet.add(baseCultivo(r.cultivo));});
@@ -14224,7 +14285,7 @@ function renderActividadesMaster(){
   filas=filas.filter(f=>{
     if(fClis.length&&!fClis.includes(f.clienteId))return false;
     if(fCampos.length&&!fCampos.includes(f.campoId))return false;
-    if(fLotes.length&&!fLotes.includes(f.loteId))return false;
+    if(fLotes.length&&!loteSelOk(fLotes,f.loteId))return false;
     if(fCults.length&&!fCults.includes(baseCultivo(f.cultivo||'')))return false;
     if(fTipos.length&&!fTipos.includes(f.tipo))return false;
     if(fEstados.length&&!fEstados.includes(f.estado))return false;
@@ -15079,6 +15140,8 @@ function renderLoteDetail(loteId,cliId,campoId){
               <select id="lote-cult2-sel" onchange="loteSetCult2(this.value)" style="background:rgba(255,255,255,.15);border:1px dashed rgba(255,255,255,.4);border-radius:20px;padding:3px 10px;font-family:'Sora',sans-serif;font-size:11px;color:rgba(255,255,255,.9);outline:none;cursor:pointer">
                 <option value="" style="color:#333">— cultivo 2da —</option>${_cOpts}
               </select>
+              <span style="font-size:11px;opacity:.8" title="Destino: el forraje no exige cargar cosecha para cerrar la campaña">Destino:</span>
+              ${['1','2'].map(rl=>`<select onchange="loteSetDest('${rl}',this.value)" title="Destino del cultivo ${rl==='1'?'1':'2da'}" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:3px 8px;font-family:'Sora',sans-serif;font-size:11px;color:#fff;outline:none;cursor:pointer"><option value="grano" style="color:#333">${rl==='1'?'1ª':'2da'}: 🌾 Grano</option><option value="forraje" style="color:#333"${getDestinoLote(loteId,_ca,rl)==='forraje'?' selected':''}>${rl==='1'?'1ª':'2da'}: 🐄 Forraje</option></select>`).join('')}
             </div>`;
           })()}
         </div>
@@ -15310,6 +15373,30 @@ function cultReemplazarEnTodo(viejo,nuevo){
   DB.cultivosHist.push({fecha:hoyLocal(),de:viejo,a:nuevo,asignaciones:n});
   return n;
 }
+let _cuIdx=-1;
+function cultUnifAbrir(i){
+  const v=DB.cultivos[i];if(v===undefined)return;_cuIdx=i;
+  document.getElementById('cu-txt').innerHTML='Vas a unir <strong>'+hEsc(v)+'</strong> con otro cultivo ('+cultEnUso(v)+' asignación(es) en lotes).';
+  document.getElementById('cu-dest').innerHTML=DB.cultivos.filter((c,k)=>k!==i&&!/^barbecho$/i.test(c)).map(c=>`<option value="${hEsc(c)}">${hEsc(c)}</option>`).join('');
+  openModal('modal-cult-unif');
+}
+function cultUnifHacer(){
+  const viejo=DB.cultivos[_cuIdx],nuevo=document.getElementById('cu-dest').value;if(!viejo||!nuevo||viejo===nuevo)return;
+  let n=0;const rx=new RegExp('^(Barbecho )?'+viejo.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$');
+  const cam=v=>typeof v==='string'&&rx.test(v)?v.replace(viejo,nuevo):v;
+  Object.keys(DB.loteCultivos||{}).forEach(k=>{const nv=cam(DB.loteCultivos[k]);if(nv!==DB.loteCultivos[k]){DB.loteCultivos[k]=nv;n++;}});
+  (DB.relevamientos||[]).forEach(r=>{if(r.cultivo&&cam(r.cultivo)!==r.cultivo){r.cultivo=cam(r.cultivo);r._m=Date.now();}});
+  (DB.actividades||[]).forEach(a=>{if(a.cultivo&&cam(a.cultivo)!==a.cultivo){a.cultivo=cam(a.cultivo);a._m=Date.now();}});
+  // configuraciones por cultivo: si el elegido ya tiene la suya se queda con esa; si no, hereda la del viejo
+  const mover=o=>{if(o&&typeof o==='object'&&o[viejo]!==undefined){if(o[nuevo]===undefined)o[nuevo]=o[viejo];delete o[viejo];}};
+  ['cierreCultivo','siembraTeorica'].forEach(k=>mover(DB[k]));
+  if(DB.costosCfg&&typeof DB.costosCfg==='object')Object.values(DB.costosCfg).forEach(o=>mover(o));
+  DB.cultivos.splice(DB.cultivos.indexOf(viejo),1);
+  if(!Array.isArray(DB.cultivosHist))DB.cultivosHist=[];
+  DB.cultivosHist.push({fecha:hoyLocal(),de:viejo,a:nuevo,asignaciones:n});
+  save();closeModal('modal-cult-unif');renderCultivos();
+  mostrarSnackbar('✅ "'+viejo+'" quedó unido a "'+nuevo+'" ('+n+' asignación(es))','blue');
+}
 function cultEnUso(nombre){return Object.values(DB.loteCultivos||{}).filter(v=>v===nombre).length;}
 // Cultivos asignados a lotes que NO están en el catálogo de Cultivos (nombre → cantidad)
 function cultivosHuerfanos(){
@@ -15342,6 +15429,7 @@ function renderCultivos(){
       <td><a href="#" onclick="event.preventDefault();navTo('cultivo-detail',{cultivo:'${c}'})" style="color:var(--accent);font-weight:600" title="Ver lotes con este cultivo">${c}</a></td>
       <td class="rf ph">
         <button class="btn bs bxs" onclick="openModalCultivo(${i})">✏️</button>
+        <button class="btn bs bxs" onclick="cultUnifAbrir(${i})" title="Unir este cultivo con otro: los lotes y registros pasan al que elijas">🔀</button>
         <button class="btn bd bxs" onclick="deleteCultivo(${i})">✕</button>
       </td></tr>`).join('')}
     </tbody></table></div>`+histHtml;
@@ -15652,6 +15740,9 @@ function renderCampanas(){
             <option value="">—</option>${cultOpts}
           </select>
         </div>
+        <div style="display:flex;gap:4px;margin-top:2px">
+          ${['1','2'].map(rl=>`<select onchange="setDestinoLote('${lid}','${camp}','${rl}',this.value)" title="Destino del cultivo ${rl==='1'?'1':'de 2ª'}: grano o forraje (pastoreo, rollo, heno). El forraje no exige cargar cosecha." style="flex:1;background:transparent;border:1px solid var(--border);border-radius:4px;font-size:9px;padding:1px 2px;color:var(--text3);opacity:.85"><option value="grano">🌾 Grano</option><option value="forraje"${getDestinoLote(lid,camp,rl)==='forraje'?' selected':''}>🐄 Forraje</option></select>`).join('')}
+        </div>
         <div style="margin-top:3px">
           <select data-lid="${lid}" data-camp="${camp}" data-tipo="cob" onchange="setCultivoCobDeLote('${lid}','${camp}',this.value);rotRefrescarTot()"
             title="Cultivo de cobertura/servicio — no extractivo, independiente de Cultivo 1 y 2da"
@@ -15882,7 +15973,7 @@ function renderMalezas(){
   let lotesDisp=DB.lotes;
   if(fCampos.length)lotesDisp=lotesDisp.filter(l=>fCampos.includes(l.campoId));
   else if(fClis.length)lotesDisp=lotesDisp.filter(l=>fClis.includes(l.clienteId));
-  msRender('mal-f-lote',lotesDisp.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre)).map(l=>{const cli=DB.clientes.find(x=>x.id===l.clienteId);return{value:l.id,label:l.nombre+(cli?' — '+cli.nombre:'')};}),'Lote',()=>renderMalezas());
+  msRender('mal-f-lote',lotesOptsConPartes(lotesDisp.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre))).map(l=>({value:l.id,label:loteOptLabel(l)})),'Lote',()=>renderMalezas());
 
   const fCamps=msValues('mal-f-camp');
   const fLotes=msValues('mal-f-lote');
@@ -15892,7 +15983,7 @@ function renderMalezas(){
     (!fCamps.length||fCamps.includes(r.campaña))&&
     (!fClis.length||fClis.includes(r.clienteId))&&
     (!fCampos.length||fCampos.includes(r.campoId))&&
-    (!fLotes.length||fLotes.includes(r.loteId))
+    (!fLotes.length||loteSelOk(fLotes,r.loteId))
   ):null;
   const fuente=relevsMatch||DB.relevamientos;
 
@@ -15991,7 +16082,7 @@ function _pintarDiagnosticoTabla(){
   let lotesDisp=DB.lotes;
   if(fCampos.length)lotesDisp=lotesDisp.filter(l=>fCampos.includes(l.campoId));
   else if(fClis.length)lotesDisp=lotesDisp.filter(l=>fClis.includes(l.clienteId));
-  msRender('diag-f-lote',lotesDisp.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre)).map(l=>{const cli=DB.clientes.find(x=>x.id===l.clienteId);return{value:l.id,label:l.nombre+(cli?' — '+cli.nombre:'')};}),'Lote',_pintarDiagnosticoTabla);
+  msRender('diag-f-lote',lotesOptsConPartes(lotesDisp.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre))).map(l=>({value:l.id,label:loteOptLabel(l)})),'Lote',_pintarDiagnosticoTabla);
 
   const fCamps=msValues('diag-f-camp');
   const fLotes=msValues('diag-f-lote');
@@ -16000,7 +16091,7 @@ function _pintarDiagnosticoTabla(){
     (!fCamps.length||fCamps.includes(r.campaña))&&
     (!fClis.length||fClis.includes(r.clienteId))&&
     (!fCampos.length||fCampos.includes(r.campoId))&&
-    (!fLotes.length||fLotes.includes(r.loteId))
+    (!fLotes.length||loteSelOk(fLotes,r.loteId))
   );
 
   const tabla=document.getElementById('diag-tabla');
@@ -17275,7 +17366,7 @@ function confirmarImportacionBackup(){
   ['clientes','campos','lotes','relevamientos','productos','malezas','actividades','ots','campanas','cultivos','tareasRecurrentes','mejoras','hitos','recurrentesOmitidas','responsables'].forEach(k=>{
     if(!Array.isArray(DB[k]))DB[k]=[];
   });
-  ['loteCultivos','loteSinCultivo'].forEach(k=>{if(!DB[k]||typeof DB[k]!=='object')DB[k]={};});
+  ['loteCultivos','loteSinCultivo','loteDestino'].forEach(k=>{if(!DB[k]||typeof DB[k]!=='object')DB[k]={};});
   if(!Array.isArray(DB.hitoTipos)||!DB.hitoTipos.length)DB.hitoTipos=hitoTiposBase();
   if(!DB.cierreCultivo||typeof DB.cierreCultivo!=='object')DB.cierreCultivo=cierreCultivoDefault();
   if(!DB.cierreOverride||typeof DB.cierreOverride!=='object')DB.cierreOverride={};
