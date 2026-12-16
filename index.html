@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v293</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v294</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1402,6 +1402,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
           <div class="ms-drop" id="ms-drop-act-m-urgencia" style="display:none;position:absolute;top:calc(100% + 2px);left:0;z-index:50;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:6px;max-height:220px;overflow:auto;min-width:200px;box-shadow:0 4px 12px rgba(0,0,0,.15)"></div>
         </div>
         <button type="button" class="btn bs bsm" onclick="openModalResponsables()" title="Ver, corregir o fusionar los nombres de responsables">👥 Responsables</button>
+        <span style="position:relative;display:inline-block"><button type="button" class="btn bs bsm" onclick="actColsToggle(event)" title="Elegí qué columnas ver en la tabla">🧩 Columnas</button><div id="act-cols-pop" style="display:none;position:absolute;z-index:60;top:100%;left:0;background:var(--card,#fff);border:1px solid var(--border);border-radius:10px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.18);min-width:190px" onclick="event.stopPropagation()"></div></span>
         <select id="act-m-accionable" class="fi" style="width:140px" onchange="renderActividadesMaster()">
           <option value="">Accionable: todas</option>
           <option value="si">🟢 Accionable ya</option>
@@ -8338,6 +8339,10 @@ async function rapVideoElegido(input){
   _rapAdjRender();
   mostrarSnackbar('🎬 Video anotado. Queda en la galería de tu celu.','green');
 }
+// Fotos que no llegaron (ej. se sacaron en el celu y todavía no se subieron): se vuelven a pedir solas
+function _rapFotosReintentar(){const box=document.getElementById('rap-adj');if(!box)return;const f=box.querySelectorAll('img[data-fallo]');if(!f.length)return;f.forEach(im=>{delete im.dataset.fallo;const id=(im.id||'').replace('adj-th-','');_adjThumb(id,im,0);});}
+setInterval(()=>{try{if(navigator.onLine!==false)_rapFotosReintentar();}catch(e){}},45000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(_rapFotosReintentar,800);});
 function _rapAdjRender(){
   const box=document.getElementById('rap-adj');if(!box)return;
   const _sig=_relevAdj.map(a=>a.id+':'+a.tipo+':'+(a.resuelto?1:0)).join('|');
@@ -9967,6 +9972,7 @@ function _adjThumb(id,el,intento){
     if(m&&m.data){const th=await _thumbDe(m.data);_thumbCache.set(id,th);const e2=document.getElementById(elId)||el;e2.onerror=()=>{e2.onerror=null;e2.src=_THUMB_PH;};e2.src=th;e2.style.opacity='';e2.title='Tocá para ampliar';return;}
     el.style.opacity='.55';el.title='Cargando la foto… (si recién se sacó en el celu, tarda en llegar)';
     if(intento<5)setTimeout(()=>_adjThumb(id,document.getElementById(elId),intento+1),[1500,3000,6000,12000,20000][intento]);
+    else{el.dataset.fallo='1';el.title='Esta foto todavía no llegó a este equipo (se sacó en otro y falta que ese la suba). Se reintenta sola.';}
   }).catch(()=>{if(intento<5)setTimeout(()=>_adjThumb(id,document.getElementById(elId),intento+1),4000);});
 }
 async function adjAudioAbrir(id){
@@ -14029,6 +14035,15 @@ function otDesdeModalActUltima(){
   const ot=ultimaOTDeActividad(_editActId);if(!ot)return;
   closeModal('modal-actividad');navTo('ot');recargarOT(ot.id);
 }
+// Columnas de la tabla de actividades: cada uno elige cuáles ver (se recuerda en este equipo). Por defecto no se muestran Responsable ni Vencimiento.
+const ACT_COLS_DEF=[['tipo','Tipo'],['lote','Lote'],['cliente','Cliente / Campo'],['resp','Responsable'],['creada','Creada'],['cultivo','Cultivo'],['inicio','Fecha inicio'],['limite','Fecha límite'],['realizacion','Realización'],['urgencia','Vencimiento'],['estado','Estado']];
+function actColsOcultas(){try{const v=JSON.parse(localStorage.getItem('agrolotes_actcols')||'null');if(v&&typeof v==='object')return v;}catch(e){}return {resp:1,urgencia:1};}
+function actColsPintar(){const o=actColsOcultas();const pop=document.getElementById('act-cols-pop');if(!pop)return;
+  pop.innerHTML='<div style="font-size:12px;font-weight:700;margin-bottom:4px">Columnas a mostrar</div>'+ACT_COLS_DEF.map(([k,n])=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0;font-size:13px;cursor:pointer"><input type="checkbox" ${o[k]?'':'checked'} onchange="actColsSet('${k}',this.checked)" style="width:16px;height:16px"> ${n}</label>`).join('')+'<div style="margin-top:6px"><button type="button" class="btn bs bxs" onclick="actColsReset()">Volver a lo normal</button></div>';}
+function actColsSet(k,ver){const o={...actColsOcultas()};if(ver)delete o[k];else o[k]=1;try{localStorage.setItem('agrolotes_actcols',JSON.stringify(o));}catch(e){}renderActividadesMaster();}
+function actColsReset(){try{localStorage.removeItem('agrolotes_actcols');}catch(e){}actColsPintar();renderActividadesMaster();}
+function actColsToggle(ev){ev&&ev.stopPropagation();const pop=document.getElementById('act-cols-pop');if(!pop)return;const ab=pop.style.display!=='none';if(ab){pop.style.display='none';return;}actColsPintar();pop.style.display='block';}
+document.addEventListener('click',()=>{const pop=document.getElementById('act-cols-pop');if(pop)pop.style.display='none';});
 function renderActividadesMaster(){
   renderFranjaGenerales();
   const cont=document.getElementById('act-m-body');if(!cont)return;
@@ -14388,7 +14403,9 @@ function renderActividadesMaster(){
   // Si una columna es justo el criterio por el que ya está agrupada la vista,
   // repetir ese dato en cada fila es puro ruido — se oculta esa columna sola.
   const criteriosActivos=new Set([agrupar,agrupar2,agrupar3,agrupar4,agrupar5].filter(Boolean));
-  const ocultarCol={lote:criteriosActivos.has('lote'),cultivo:criteriosActivos.has('cultivo'),estado:criteriosActivos.has('estado'),urgencia:criteriosActivos.has('urgencia'),resp:criteriosActivos.has('responsable')};
+  const _colsU=actColsOcultas();
+  const ocultarCol={tipo:!!_colsU.tipo,cliente:!!_colsU.cliente,creada:!!_colsU.creada,inicio:!!_colsU.inicio,limite:!!_colsU.limite,realizacion:!!_colsU.realizacion,
+    lote:criteriosActivos.has('lote')||!!_colsU.lote,cultivo:criteriosActivos.has('cultivo')||!!_colsU.cultivo,estado:criteriosActivos.has('estado')||!!_colsU.estado,urgencia:criteriosActivos.has('urgencia')||!!_colsU.urgencia,resp:criteriosActivos.has('responsable')||!!_colsU.resp};
   const filaHTML=(f)=>{
     const u=urgenciaActividad({estado:f.estado,fecha:f.fecha,fechaFin:f.fechaFin});
     // El estado ya no se elige — se ve como insignia de solo lectura (se deriva de
@@ -14477,13 +14494,13 @@ function renderActividadesMaster(){
   const ACT_TABLE_W=columnasHead.reduce((s,c)=>s+c.w,0);
 
   if(!agrupar){
-    cont.innerHTML=`<div class="tw"><table style="table-layout:fixed;width:${ACT_TABLE_W}px">${colsHTML}<thead>${headRow}</thead><tbody>${filas.map(filaHTML).join('')}</tbody></table></div>`;
+    cont.innerHTML=`<div class="tw"><table style="table-layout:fixed;width:100%;min-width:${ACT_TABLE_W}px">${colsHTML}<thead>${headRow}</thead><tbody>${filas.map(filaHTML).join('')}</tbody></table></div>`;
     return;
   }
   // Agrupado por el/los criterio(s) elegidos, recursivo — soporta cualquier
   // cantidad de niveles (Cliente → Campo → Lote, por ejemplo), cada uno como una
   // sección plegable (<details>) que se puede abrir/cerrar por separado.
-  const tablaHTML=(items)=>`<div class="tw"><table style="table-layout:fixed;width:${ACT_TABLE_W}px">${colsHTML}<thead>${headRow}</thead><tbody>${items.map(filaHTML).join('')}</tbody></table></div>`;
+  const tablaHTML=(items)=>`<div class="tw"><table style="table-layout:fixed;width:100%;min-width:${ACT_TABLE_W}px">${colsHTML}<thead>${headRow}</thead><tbody>${items.map(filaHTML).join('')}</tbody></table></div>`;
   const niveles=[agrupar,agrupar2,agrupar3,agrupar4,agrupar5].filter(Boolean);
   const renderNivel=(items,niveles,profundidad)=>{
     if(!niveles.length)return tablaHTML(items);
