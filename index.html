@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v291</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v293</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -940,6 +940,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
             <select id="rap-campo" class="fi" onchange="rapRenderLista()" style="flex:1;font-size:15px;padding:11px 8px"></select>
           </div>
           <button type="button" class="btn bb" onclick="rapGps()" style="width:100%;padding:12px;font-size:15px;margin-bottom:10px">📍 ¿Qué lote es? (usar el GPS)</button>
+          <div id="rap-hoy"></div>
           <div id="rap-encurso"></div>
           <div id="rap-lista"></div>
         </div>
@@ -1683,6 +1684,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
     <div class="mf">
       <button class="btn bs" onclick="cancelModalRelev()">Cancelar</button>
       <button class="btn bd" id="relev-btn-del" style="display:none;margin-right:auto" onclick="eliminarDesdeModal('R')" title="Lo manda a la papelera (30 días)">🗑 Eliminar</button>
+      <button class="btn bb" id="relev-btn-rap" style="display:none" onclick="rapAbrirDesdeRelev(_editRelevId)" title="Sigue editándolo en la pantalla del celu">⚡ Abrir en rápido</button>
       <button class="btn bs" id="relev-btn-dup" style="display:none" onclick="duplicarDesdeModal('R')" title="Crea una copia y la abre para editarla. Se copia la versión guardada.">📄 Duplicar</button>
       <button class="btn bs" onclick="hitoDesdeRelev()" title="Registrar un hito (espigazón, emergencia, primera detección...) en este lote con la fecha de este relevamiento">📌 Registrar hito</button>
       <button class="btn bp" onclick="saveRelev()">Guardar relevamiento</button>
@@ -7725,7 +7727,7 @@ function rapMostrarSel(){
   const sc=document.getElementById('rap-cli');
   const cv=sc.value;
   sc.innerHTML='<option value="">Todos los clientes</option>'+DB.clientes.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre)).map(c=>`<option value="${hEsc(c.id)}">${hEsc(c.nombre)}</option>`).join('');
-  sc.value=cv;rapCliCambio(true);rapEnCursoRender();
+  sc.value=cv;rapCliCambio(true);rapEnCursoRender();rapHoyRender();
 }
 function rapCliCambio(mantener){
   const cli=document.getElementById('rap-cli').value,sc=document.getElementById('rap-campo'),cv=mantener?sc.value:'';
@@ -7753,10 +7755,11 @@ function rapElegirLote(id,resumirId){
   const l=_findLote(x=>x.id===id);if(!l)return;
   _adjLimpiarHuerfanos();_relevAdj=[];_adjNuevos=[];_adjQuitados=[];_editRelevId=null;
   _rapLote=id;_rapRelevId=null;_rapProblema=false;_pvReset('rap');
-  _rapEst='';_rapDiagSN='';_rapDiag=[];_rapProbTipos=[];_rapChecks=[];_rapQMOpen=false;_rapEstAbierto=false;_rapQEdit=false;
+  _rapEst='';_rapDiagSN='';_rapDiag=[];_rapProbTipos=[];_rapChecks=[];_rapDatos={};_rapQMOpen=false;_rapEstAbierto=false;_rapQEdit=false;
+  {const b=document.getElementById('rap-adj');if(b)b.dataset.sig='';}
   let obs='';
   const ex=resumirId?DB.relevamientos.find(r=>r.id===resumirId):DB.relevamientos.find(r=>r.rapido&&r.rapidoEnCurso&&r.loteId===id&&!r.borrado);
-  if(ex){_rapRelevId=ex.id;_relevAdj=(ex.adjuntos||[]).map(a=>({...a}));_rapProblema=!!ex.problema;obs=ex.obs||'';_rapEst=ex.estadioCultivo||'';_rapDiagSN=ex.diagSN||(ex.sinNovedades?'no':((ex.malezas||[]).length?'si':''));_rapDiag=(ex.malezas||[]).map(m=>({...m}));_rapProbTipos=(ex.problemaTipos||[]).slice();_rapChecks=(ex.estadioChecks||[]).slice();(ex.pendientesVistos||[]).forEach(v=>_PV.rap.ids.add(v.id));}
+  if(ex){_rapRelevId=ex.id;_relevAdj=(ex.adjuntos||[]).map(a=>({...a}));_rapProblema=!!ex.problema;obs=ex.obs||'';_rapEst=ex.estadioCultivo||'';_rapDiagSN=ex.diagSN||(ex.sinNovedades?'no':((ex.malezas||[]).length?'si':''));_rapDiag=(ex.malezas||[]).map(m=>({...m}));_rapProbTipos=(ex.problemaTipos||[]).slice();_rapChecks=(ex.estadioChecks||[]).slice();_rapDatos={...(ex.estadioDatos||{})};(ex.pendientesVistos||[]).forEach(v=>_PV.rap.ids.add(v.id));}
   const c=DB.campos.find(x=>x.id===l.campoId),k=DB.clientes.find(x=>x.id===l.clienteId),cult=rapCultivo(l);
   document.getElementById('rap-cab').innerHTML=`<div style="font-size:24px;font-weight:800;line-height:1.15">📍 ${hEsc(c?.nombre||'?')}</div><div style="font-size:15px;margin-top:3px">${hEsc(k?.nombre||'?')}</div><div style="font-size:19px;font-weight:700;margin-top:6px">🟩 ${hEsc(l.nombre)}${l.ha?` <span class="muted" style="font-size:13px;font-weight:400">${l.ha} ha</span>`:''}</div><div style="font-size:15px;margin-top:2px">${cult?'🌾 '+hEsc(cult):'<span class="muted">sin cultivo cargado</span>'}</div>`;
   document.getElementById('rap-obs').value=obs;
@@ -7766,7 +7769,7 @@ function rapElegirLote(id,resumirId){
 }
 
 // ══ RÁPIDO ESTRUCTURADO: estadio + diagnóstico Sí/No + tipo de problema ══
-let _rapEst='',_rapDiagSN='',_rapDiag=[],_rapProbTipos=[],_rapChecks=[],_rapQMOpen=false;
+let _rapEst='',_rapDiagSN='',_rapDiag=[],_rapProbTipos=[],_rapChecks=[],_rapQMOpen=false,_rapDatos={};
 const RAP_PROB_TIPOS=['Faltante de plantas','Granizo','Toxicidad de herbicida','Helada','Anegamiento / sequía','Otro'];
 // ══ ESTADIOS DEL CULTIVO · "Qué mirar" (editable en la solapa Estadios y alertas) ══
 // Cada estadio: [código, descripción, [puntos cortos], flags]  ·  flags: h = frena hormonales, b = cuidar abejas
@@ -8094,7 +8097,7 @@ function _rapEstructPintar(){
         rest.forEach(x=>{x.u=((sel.ms||[])[x.i]||[]).includes(13);const rv=_lo?qmRevisiones(_lo.id,x.t,_cm,_rapRelevId):[];x.prev=rv.length?rv[rv.length-1].fecha:'';x.prevOk=x.u&&!!x.prev;});
         const hechos=rest.filter(x=>_rapChecks.includes(x.i)||x.prevOk).length;
         h+=`<button type="button" onclick="rapQMToggle()" style="width:100%;text-align:left;background:var(--accent-bg);border:none;border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;cursor:pointer;margin:2px 0 8px;color:var(--text)">👀 <strong>Qué mirar en ${hEsc(sel.k)}</strong> <span class="muted">· ${hechos}/${rest.length} revisados</span> <span style="float:right">${_rapQMOpen?'▴':'▾'}</span></button>`;
-        if(_rapQMOpen)h+=`<div style="margin:-4px 0 8px;padding:4px 8px;border:1px solid var(--border);border-radius:8px">${sel.d?`<div class="muted" style="font-size:11px;margin-bottom:2px">${hEsc(sel.d)}</div>`:''}`+rest.map(x=>{const own=_rapChecks.includes(x.i);const on=own||x.prevOk;const fd=f=>f.split('-').reverse().join('/');return `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;cursor:pointer;${on?'opacity:.45;text-decoration:line-through':''}"><input type="checkbox" ${on?'checked':''} onchange="${(!own&&x.prevOk)?`rapDestildarPrevio(${x.i})`:`rapCheck(${x.i})`}" style="margin-top:2px;width:18px;height:18px;flex-shrink:0"><span>${hEsc(x.t)}${x.prevOk&&!own?` <span class="muted" style="text-decoration:none;display:inline-block">· revisado el ${fd(x.prev)}</span>`:(x.prev&&!x.u&&!own?` <span class="muted" style="text-decoration:none;display:inline-block">· última vez: ${fd(x.prev)}</span>`:'')}</span></label>`;}).join('')+`</div>`;
+        if(_rapQMOpen)h+=`<div style="margin:-4px 0 8px;padding:4px 8px;border:1px solid var(--border);border-radius:8px">${sel.d?`<div class="muted" style="font-size:11px;margin-bottom:2px">${hEsc(sel.d)}</div>`:''}`+rest.map(x=>{const own=_rapChecks.includes(x.i);const on=own||x.prevOk;const fd=f=>f.split('-').reverse().join('/');const _ud=_lo?qmUltimoDato(_lo.id,x.t,_cm,_rapRelevId):null;const _um=qmMedida(x.t);const _dv=_rapDatos[x.t]||'';return `<div style="border-top:1px solid var(--border)"><label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0 2px;font-size:13px;cursor:pointer;${on?'opacity:.45;text-decoration:line-through':''}"><input type="checkbox" id="rq-cb-${x.i}" ${on?'checked':''} onchange="${(!own&&x.prevOk)?`rapDestildarPrevio(${x.i})`:`rapCheck(${x.i})`}" style="margin-top:2px;width:18px;height:18px;flex-shrink:0"><span>${hEsc(x.t)}${x.prevOk&&!own?` <span class="muted" style="text-decoration:none;display:inline-block">· revisado el ${fd(x.prev)}</span>`:(x.prev&&!x.u&&!own?` <span class="muted" style="text-decoration:none;display:inline-block">· última vez: ${fd(x.prev)}</span>`:'')}</span></label><input type="text" class="fi" value="${hEsc(_dv)}" placeholder="${_um?(_ud?'Antes: '+hEsc(_ud.v)+' ('+fd(_ud.fecha)+') · número de hoy':'📏 Número en '+_um.u):(_ud?'Antes: '+hEsc(_ud.v)+' ('+fd(_ud.fecha)+')':'📝 Nota de lo que viste (opcional)')}" ${_um?'inputmode="decimal"':''} onchange="rapDato(${x.i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" style="font-size:13px;padding:5px 8px;width:${_um?'55%':'100%'};margin-bottom:6px"> ${_um?`<strong style="font-size:13px">${_um.u}</strong>`:''}</div>`;}).join('')+`</div>`;
       }
       h+=_rapQEditHtml(sel);
     }else h+='<div style="height:6px"></div>';
@@ -8127,13 +8130,48 @@ function rapQEdDel(j){const e=_rapSelEst();if(!e)return;_estMsAlinear(e);e.items
 function rapQEdItem(j,v){const e=_rapSelEst();if(!e)return;v=String(v).trim();if(!v){rapQEdDel(j);return;}e.items[j]=v;_estSave();_rapEstructPintar();}
 function rapQEdNew(v){const e=_rapSelEst();v=String(v).trim();if(!e||!v)return;_estMsAlinear(e);e.items.push(v);e.ms.push([]);_estSave();_rapEstructPintar();}
 function rapEstAbrir(){_rapEstAbierto=!_rapEstAbierto;_rapEstructPintar();}
-function rapEstadioSet(i){const e=_rapEstLista()[i];if(!e)return;const v=e.k;if(_rapEst!==v){_rapEst=v;_rapChecks=[];_rapQMOpen=false;}_rapEstAbierto=false;_rapQEdit=false;_rapEstructPintar();_rapPersist();}
+function rapEstadioSet(i){const e=_rapEstLista()[i];if(!e)return;const v=e.k;if(_rapEst!==v){_rapEst=v;_rapChecks=[];_rapDatos={};_rapQMOpen=false;}_rapEstAbierto=false;_rapQEdit=false;_rapEstructPintar();_rapPersist();}
 function rapQMToggle(){_rapQMOpen=!_rapQMOpen;_rapEstructPintar();}
 // Destilda en los relevamientos anteriores una tarea "1 sola vez" (vuelve a aparecer como pendiente).
 function rapDestildarPrevio(i){
   const e=_rapSelEst();const l=_findLote(z=>z.id===_rapLote);if(!e||!l)return;const t=e.items[i];
   qmRevisiones(l.id,t,getCampanaActiva(),_rapRelevId).forEach(x=>{const r=x.r;r.estadioChecks=(r.estadioChecks||[]).filter(n=>n!==x.i);if(!r.estadioChecks.length)delete r.estadioChecks;});
   save();_rapEstructPintar();try{_estMesRefrescar();}catch(er){}
+}
+// Catálogo de medidas: si el punto de "Qué mirar" nombra algo medible, el casillero pide un NÚMERO con su unidad (queda para análisis).
+const QM_MEDIDAS=[
+ {k:'plantas',u:'pl/m²',re:/(conteo|plantas? logradas?|logro|stand|nacimiento|implantaci)/i},
+ {k:'macollos',u:'macollos/pl',re:/macoll/i},
+ {k:'altura',u:'cm',re:/altura/i},
+ {k:'incidencia',u:'%',re:/(incidencia|severidad|% ?de )/i},
+ {k:'cobertura',u:'%',re:/(cobertura|rastrojo)/i},
+ {k:'humedad',u:'%',re:/humedad/i},
+ {k:'hojas',u:'hojas/pl',re:/(n[úu]mero de hojas|hojas verdes|hojas emergidas)/i},
+ {k:'espigas',u:'espigas/m²',re:/espigas/i},
+ {k:'granos',u:'granos/espiga',re:/granos por/i},
+ {k:'peso1000',u:'g',re:/peso (de )?(los )?(1000|mil)/i},
+ {k:'densMalezas',u:'pl/m²',re:/(densidad|conteo) de malezas/i},
+ {k:'pulgones',u:'pulgones/pl',re:/pulgones/i},
+ {k:'profundidad',u:'cm',re:/profundidad/i},
+ {k:'temperatura',u:'°C',re:/temperatura/i}
+];
+function qmMedida(texto){return QM_MEDIDAS.find(m=>m.re.test(texto||''))||null;}
+// Todas las mediciones numéricas de un relevamiento: [{k,u,v,texto}] (para análisis)
+function medicionesDe(r){const o=[];Object.entries(r.estadioDatos||{}).forEach(([t,v])=>{const m=qmMedida(t),n=parseFloat(String(v).replace(',','.'));if(m&&!isNaN(n))o.push({k:m.k,u:m.u,v:n,texto:t,fecha:r.fecha,loteId:r.loteId,camp:r.campaña,est:r.estadioCultivo});});return o;}
+// Dato medido de un punto de "Qué mirar" (ej. plantas logradas: 25 pl/m²). Se guarda con el relevamiento y la próxima vez te muestra el anterior.
+function qmUltimoDato(loteId,texto,camp,exceptoId){
+  let best=null;
+  (DB.relevamientos||[]).forEach(r=>{if(r.loteId!==loteId||r.borrado||r.estado==='Borrador'||!r.fecha||r.campaña!==camp||r.id===exceptoId)return;
+    const v=(r.estadioDatos||{})[texto];if(v&&(!best||r.fecha>=best.fecha))best={v,fecha:r.fecha};});
+  return best;
+}
+function rapDato(i,v){
+  const e=_rapSelEst();if(!e)return;const t=e.items[i];if(t===undefined)return;v=String(v).trim();
+  const _m=qmMedida(t);
+  if(_m&&v){const n=parseFloat(v.replace(',','.'));if(isNaN(n)||n<0){mostrarSnackbar('Poné solo el número (en '+_m.u+')','amber');return;}v=String(n);}
+  if(v)_rapDatos[t]=v;else delete _rapDatos[t];
+  if(v&&!_rapChecks.includes(i)){_rapChecks.push(i);const cb=document.getElementById('rq-cb-'+i);if(cb)cb.checked=true;}
+  _rapPersist(); // sin repintar: así no se pierde el foco al pasar de un casillero al otro
 }
 function rapCheck(i){const k=_rapChecks.indexOf(i);if(k>=0)_rapChecks.splice(k,1);else _rapChecks.push(i);_rapEstructPintar();_rapPersist();}
 function rapDiagSN(v){_rapDiagSN=(_rapDiagSN===v)?'':v;if(v==='no')_rapDiag=[];_rapEstructPintar();_rapPersist();if(v==='si'&&_rapDiagSN==='si'&&!_rapDiag.length)rapDiagPicker();}
@@ -8164,8 +8202,8 @@ function rapDiagPicker(){
     const q=(document.getElementById('rdp-q').value||'').trim().toLowerCase();
     const lista=(DB.malezas||[]).filter(m=>!m.borrado&&(!cat||(m.categoria||'Maleza')===cat)&&(!q||(m.cientifico||'').toLowerCase().includes(q)||(m.comun||'').toLowerCase().includes(q))).sort((a,b)=>(a.comun||a.cientifico||'').localeCompare(b.comun||b.cientifico||''));
     // Crear nuevo: arriba, pegado al buscador (no queda tapado por el teclado)
-    document.getElementById('rdp-new').innerHTML=(q&&!lista.some(m=>(m.comun||m.cientifico||'').toLowerCase()===q))
-      ?`<div style="background:var(--accent-bg);border-radius:8px;padding:8px;margin-bottom:6px"><div style="font-size:12px;margin-bottom:5px">¿No está? Crear «<strong>${hEsc(q)}</strong>» como:</div>`+categoriasDiag().map(c=>`<button type="button" data-new="${hEsc(c.nombre)}" class="btn bs bxs" style="margin:0 5px 4px 0">${c.icono} ${hEsc(c.nombre)}</button>`).join('')+`<div class="muted" style="font-size:11px">Queda en el catálogo y en Para revisar para completar el nombre científico.</div></div>`:'';
+    document.getElementById('rdp-new').innerHTML=(!q)?`<div style="font-size:12px;margin-bottom:6px;color:var(--text2,#666)">➕ ¿No está en la lista? <strong>Escribí el nombre arriba</strong> y elegí qué es para crearlo en el momento.</div>`:(q&&!lista.some(m=>(m.comun||m.cientifico||'').toLowerCase()===q))
+      ?`<div style="background:var(--accent-bg);border-radius:8px;padding:8px;margin-bottom:6px"><div style="font-size:12px;margin-bottom:5px">¿No está? Crear «<strong>${hEsc(q)}</strong>» como:</div>`+categoriasDiag().map(c=>`<button type="button" data-new="${hEsc(c.nombre)}" class="btn bs" style="padding:9px 12px;margin:0 6px 6px 0" style="margin:0 5px 4px 0">${c.icono} ${hEsc(c.nombre)}</button>`).join('')+`<div class="muted" style="font-size:11px">Queda en el catálogo y en Para revisar para completar el nombre científico.</div></div>`:'';
     const sug=sugeridos.filter(x=>!_rapDiag.some(y=>y.nombre===x.nombre));
     document.getElementById('rdp-sug').innerHTML=(!q&&sug.length)?`<div style="font-size:12px;font-weight:700;margin:2px 0 5px">⭐ Ya registrados en este lote</div><div style="margin-bottom:6px">`+sug.map(x=>`<button type="button" data-sug="${hEsc(x.nombre)}" data-c="${hEsc(x.categoria)}" style="margin:0 6px 6px 0;padding:8px 11px;border-radius:16px;border:1px solid var(--accent);background:var(--card);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit">${diagIcono(x.categoria)} ${hEsc(x.nombre)}${x.n>1?' ×'+x.n:''}</button>`).join('')+`</div>`:'';
     document.getElementById('rdp-cat').innerHTML=['Todos'].concat(categoriasDiag().map(c=>c.nombre)).map(n=>{const on=(n==='Todos'&&!cat)||n===cat;return `<button type="button" data-cat="${hEsc(n)}" style="margin:0 5px 5px 0;padding:5px 10px;border-radius:14px;border:1px solid ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:12px;cursor:pointer;font-family:inherit">${n==='Todos'?n:diagIcono(n)+' '+n}</button>`;}).join('');
@@ -8200,6 +8238,7 @@ function _rapPersistDeb(){clearTimeout(_rapTimer);_rapTimer=setTimeout(_rapPersi
 function _rapAplicar(r){
   if(_rapEst)r.estadioCultivo=_rapEst;else delete r.estadioCultivo;
   if(_rapChecks.length&&_rapEst)r.estadioChecks=_rapChecks.slice();else delete r.estadioChecks;
+  if(_rapEst&&Object.keys(_rapDatos).length)r.estadioDatos={..._rapDatos};else delete r.estadioDatos;
   if(_rapDiagSN)r.diagSN=_rapDiagSN;else delete r.diagSN;
   r.malezas=_rapDiagSN==='si'?_rapDiag.map(m=>({...m})):[];
   if(_rapDiagSN==='no')r.sinNovedades=true;else delete r.sinNovedades;
@@ -8263,6 +8302,25 @@ function rapDescartar(){
   };
   if(r||_relevAdj.length)confirmarAccion('¿Descartar este relevamiento rápido? (queda en la Papelera)',salir,'Descartar');else salir();
 }
+// Rápidos cargados hoy (el último arriba): un toque y se vuelve a abrir para sumar foto, audio, diagnóstico, etc.
+function rapHoyRender(){
+  const box=document.getElementById('rap-hoy');if(!box)return;
+  const hoy=hoyLocal();const ini=new Date();ini.setHours(0,0,0,0);
+  const ls=(DB.relevamientos||[]).filter(r=>r.rapido&&!r.borrado&&(r.fecha===hoy||(r.createdAt||0)>=ini.getTime())).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  if(!ls.length){box.innerHTML='';return;}
+  const hh=ts=>{if(!ts)return '';const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+  box.innerHTML=`<div style="border:1px solid var(--border);border-radius:var(--rl);padding:8px 10px;margin-bottom:10px;background:var(--card)"><div style="font-size:13px;font-weight:700;margin-bottom:4px">🕒 Cargados hoy (${ls.length}) <span class="muted" style="font-weight:400">· tocá uno para seguir editándolo</span></div>`
+   +ls.slice(0,25).map(r=>{const ad=r.adjuntos||[];const nf=ad.filter(a=>a.tipo==='foto').length,na=ad.filter(a=>a.tipo==='audio').length,nd=(r.malezas||[]).length;
+     const chips=[nf?'📷'+nf:'',na?'🎤'+na:'',r.estadioCultivo?'🌱 '+hEsc(r.estadioCultivo):'',nd?'🌿'+nd:(r.sinNovedades?'✔ sin novedades':''),r.problema?'⚠️':'',r.rapidoEnCurso?'⏳ sin terminar':''].filter(Boolean).join(' · ');
+     return `<div onclick="rapResumir('${r.id}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border)"><div style="min-width:0"><div style="font-size:14px;font-weight:600">${hEsc(r.loteNombre||'?')} <span class="muted" style="font-weight:400;font-size:12px">· ${hEsc(r.campoNombre||'')}</span></div><div class="muted" style="font-size:12px">${hh(r.createdAt)} ${chips?'· '+chips:''}</div></div><button type="button" class="btn bp bxs" style="flex-shrink:0">Abrir</button></div>`;}).join('')
+   +`</div>`;
+}
+// Desde un relevamiento común (lista o formulario) se puede volver al modo rápido
+function rapAbrirDesdeRelev(id){
+  const r=DB.relevamientos.find(x=>x.id===id);if(!r)return;
+  try{closeModal('modal-relev');}catch(e){}
+  navTo('rapido');setTimeout(()=>rapResumir(id),60);
+}
 function rapResumir(relevId){const r=DB.relevamientos.find(x=>x.id===relevId);if(r)rapElegirLote(r.loteId,relevId);}
 function rapEnCursoRender(){
   const box=document.getElementById('rap-encurso');if(!box)return;
@@ -8282,6 +8340,9 @@ async function rapVideoElegido(input){
 }
 function _rapAdjRender(){
   const box=document.getElementById('rap-adj');if(!box)return;
+  const _sig=_relevAdj.map(a=>a.id+':'+a.tipo+':'+(a.resuelto?1:0)).join('|');
+  if(box.dataset.sig===_sig&&box.childElementCount){_recBoton();return;} // nada cambió: no se repintan las fotos (evita el parpadeo)
+  box.dataset.sig=_sig;
   const fotos=_relevAdj.filter(a=>a.tipo==='foto'),audios=_relevAdj.filter(a=>a.tipo==='audio'),vids=_relevAdj.filter(a=>a.tipo==='vpend');
   box.innerHTML=
     (fotos.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${fotos.map(a=>`<div style="position:relative"><img id="adj-th-${a.id}" alt="foto" style="width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--border)"><button type="button" onclick="adjQuitar('${a.id}')" style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border:none;border-radius:50%;width:24px;height:24px;font-size:13px;cursor:pointer">✕</button></div>`).join('')}</div>`:'')
@@ -9705,7 +9766,7 @@ async function _mediaSubir(){
     }
   }catch(e){console.warn('media',e);}
   _mediaBusy=false;
-  try{if(document.getElementById('r-adj-lista'))_adjRender();}catch(e){}
+  try{if(document.getElementById('r-adj-lista')&&document.getElementById('modal-relev')?.classList.contains('open'))_adjRender();}catch(e){}
 }
 function _mediaPintar(){try{if(typeof _fbEstadoUlt!=='undefined'&&_fbEstadoUlt)_fbShowSyncStatus(_fbEstadoUlt);}catch(e){}}
 async function _mediaContar(){
@@ -9893,13 +9954,17 @@ function adjQuitar(id){
   _adjRender();
 }
 const _THUMB_PH='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="84" height="84"><rect width="84" height="84" fill="#e6e2d8"/><text x="42" y="54" font-size="28" text-anchor="middle">📷</text></svg>');
+// Miniaturas chicas (se generan una vez y quedan en memoria): la pantalla no vuelve a cargar la foto entera cada vez que se repinta
+const _thumbCache=new Map();
+function _thumbDe(data){return new Promise(ok=>{const im=new Image();im.onload=()=>{try{const k=Math.min(1,200/Math.max(im.width,im.height,1));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.75));}catch(e){ok(data);}};im.onerror=()=>ok(data);im.src=data;});}
 function _adjThumb(id,el,intento){
   intento=intento||0;if(!el)return;
   if(!el.id)el.id='th-'+Math.random().toString(36).slice(2);
   const elId=el.id;
+  if(_thumbCache.has(id)){el.onerror=null;el.src=_thumbCache.get(id);el.style.opacity='';el.title='Tocá para ampliar';return;}
   if(!el.getAttribute('src'))el.src=_THUMB_PH;
-  _mediaCargar(id,'foto').then(m=>{
-    if(m&&m.data){el.onerror=()=>{el.onerror=null;el.src=_THUMB_PH;};el.src=m.data;el.style.opacity='';el.title='Tocá para ampliar';return;}
+  _mediaCargar(id,'foto').then(async m=>{
+    if(m&&m.data){const th=await _thumbDe(m.data);_thumbCache.set(id,th);const e2=document.getElementById(elId)||el;e2.onerror=()=>{e2.onerror=null;e2.src=_THUMB_PH;};e2.src=th;e2.style.opacity='';e2.title='Tocá para ampliar';return;}
     el.style.opacity='.55';el.title='Cargando la foto… (si recién se sacó en el celu, tarda en llegar)';
     if(intento<5)setTimeout(()=>_adjThumb(id,document.getElementById(elId),intento+1),[1500,3000,6000,12000,20000][intento]);
   }).catch(()=>{if(intento<5)setTimeout(()=>_adjThumb(id,document.getElementById(elId),intento+1),4000);});
@@ -9993,6 +10058,7 @@ function openModalRelev(editId=null){
   _adjInit(editId);_pvInitRelev(editId);
   relevDesactivarMulti();
   document.getElementById('mrelev-title').textContent=editId?'Editar relevamiento':'Nuevo relevamiento';
+  {const br=document.getElementById('relev-btn-rap');if(br)br.style.display=(editId&&(DB.relevamientos.find(x=>x.id===editId)||{}).rapido)?'':'none';}
   {const bd=document.getElementById('relev-btn-del');if(bd)bd.style.display=editId?'':'none';const b=document.getElementById('relev-btn-dup');if(b)b.style.display=editId?'':'none';}
   document.getElementById('r-fecha').value=hoyLocal();
   document.getElementById('r-programado').checked=false;
@@ -10453,7 +10519,7 @@ function saveRelev(){
     borradorTs:null,
   };
   if(_editRelevId){const _o=DB.relevamientos.find(r=>r.id===_editRelevId);if(_o&&_o.rapidoPendiente){objBase.rapidoPendiente=false;objBase.rapidoCompletadoTs=Date.now();}
-    if(_o){['estadioCultivo','problemaTipos','diagSN','sinNovedades'].forEach(k=>{if(_o[k]!==undefined)objBase[k]=_o[k];});}}
+    if(_o){['estadioCultivo','estadioChecks','estadioDatos','problemaTipos','diagSN','sinNovedades','rapido','problema','rapidoCompletadoTs'].forEach(k=>{if(_o[k]!==undefined)objBase[k]=_o[k];});}}
   // Modo normal: un solo destino (null = el lote del formulario). Modo "varios
   // lotes": una copia completa por cada lote del carrito, cada una con SU
   // cliente/campo/lote/cultivo, y sus propias actividades derivadas.
@@ -11059,7 +11125,7 @@ function renderRelev(){
         ?`<button class="btn bd bsm" onclick="openModalRelev('${r.id}')" style="font-weight:700">⚠️ Retomar</button>`
         :`<button class="btn bb bxs" onclick="openOTFromRelev('${r.id}')" title="OT">📋</button>`
         +`<button class="btn bs bxs" onclick="duplicarRelev('${r.id}')" title="Duplicar">📄</button>`
-        +`<button class="btn bs bxs" onclick="openModalRelev('${r.id}')" title="Editar">✏️</button>`
+        +(r.rapido?`<button class="btn bb bxs" onclick="rapAbrirDesdeRelev('${r.id}')" title="Abrir en el relevamiento rápido">⚡</button>`:'')+`<button class="btn bs bxs" onclick="openModalRelev('${r.id}')" title="Editar">✏️</button>`
       }`+`<button class="btn bd bxs" onclick="deleteRelev('${r.id}')" title="Eliminar">✕</button></td>`
       +'</tr>';
   };
@@ -14809,6 +14875,7 @@ function renderActItem(item,loteIdPpal,cliId,campoId){
   const acciones=item._esRelev
     ?`<button class="btn bb bxs" onclick="openOTFromRelev('${item._relev.id}')" title="OT">📋</button>
        <button class="btn bs bxs" onclick="duplicarRelev('${item._relev.id}')" title="Duplicar">📄</button>
+       ${item._relev&&item._relev.rapido?`<button class="btn bb bxs" onclick="rapAbrirDesdeRelev('${item._relev.id}')" title="Abrir en el relevamiento rápido">⚡</button>`:''}
        <button class="btn bs bxs" onclick="openModalRelev('${item._relev.id}')" title="${item.estado==='Pendiente'?'Completar relevamiento':'Editar'}">✏️</button>
        <button class="btn bd bxs" onclick="deleteRelev('${item._relev.id}');renderLoteDetail('${loteIdPpal}','${cliId}','${campoId}')" title="Eliminar">✕</button>`
     :(item.estado==='Pendiente'
