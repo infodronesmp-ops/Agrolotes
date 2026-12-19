@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v299</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v300</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -3484,6 +3484,7 @@ function revisarSecciones(){
     {t:'🔁 Lotes con nombre repetido',d:'Mismo nombre dentro de un mismo campo: suelen ser duplicados.',items:(()=>{const g={};(DB.lotes||[]).forEach(l=>{const k=l.campoId+'|'+_normS(l.nombre).replace(/\s+/g,' ').trim();(g[k]=g[k]||[]).push(l);});return Object.values(g).filter(a=>a.length>1).flat().map(o=>({k:'lote',o}));})()},
     {t:'🔬 Diagnósticos sin nombre común o sin categoría',d:'Del catálogo de diagnósticos: sin nombre común, o con una categoría que ya no existe. Si no tiene categoría se toma como "Maleza".',items:(DB.malezas||[]).map(m=>{const f=[];if(!m.comun)f.push('nombre común');if(m.incompleto)f.push('nombre científico (lo cargaste desde el campo)');if(m.categoria&&!categoriasDiag().some(c=>c.nombre===m.categoria))f.push('categoría ("'+m.categoria+'" no existe)');return f.length?{k:'mal',o:m,falta:f}:null;}).filter(Boolean).sort((a,b)=>_normS(a.o.cientifico).localeCompare(_normS(b.o.cientifico),'es'))},
     {t:'📝 Pendientes de campo con fecha vencida',d:'Cosas que anotaste para ver en un lote o campo y cuya fecha ya pasó. ✔ Visto o ✕ Ya no hace falta las saca de acá; o cambiale la fecha.',items:(DB.pendientes||[]).filter(q=>!q.borrado&&q.estado==='pendiente'&&q.fechaPara&&q.fechaPara<hoyLocal()).sort((a,b)=>a.fechaPara.localeCompare(b.fechaPara)).map(o=>({k:'pend',o}))},
+    {t:'🎥 Drive de videos',d:'Problemas con la subida de videos a tu Drive: falta conectar, videos sin subir, falla o poco espacio.',items:vidAlertas()},
     {t:'🎥 Videos pendientes',d:'Falta pegar el enlace del video. Si no lo vas a cargar, marcalo ✔ Listo y sale de acá. <button class="btn bs bxs" onclick="event.stopPropagation();vidListoTodos()">✔ Marcar todos como listos</button>',items:(DB.relevamientos||[]).filter(r=>!r.borrado&&(r.adjuntos||[]).some(a=>a.tipo==='vpend'&&!a.resuelto)).map(o=>({k:'vid',o}))}
   ];
 }
@@ -9810,6 +9811,7 @@ const GD_EMAIL='agrolotesbackup@gmail.com';
 const VID_MAX_SEG=180;
 let _gdBusy=false;
 function gdCfg(){const c=(DB.driveVideos&&typeof DB.driveVideos==='object')?DB.driveVideos:{};return {url:c.url||'',clave:c.clave||''};}
+function _gdEstado(o){DB.driveVideos={...(DB.driveVideos||{}),...o,_m:Date.now()};save();}
 function gdConfigurado(){const c=gdCfg();return !!(c.url&&c.clave);}
 function _gdPost(obj){
   const c=gdCfg();
@@ -9823,8 +9825,8 @@ async function gdCfgGuardar(){
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(url)){msg.style.color='var(--red)';msg.textContent='La dirección tiene que empezar con https://script.google.com/macros/s/ y terminar en /exec';return;}
   if(!clave){msg.style.color='var(--red)';msg.textContent='Falta la clave';return;}
   msg.style.color='';msg.textContent='Probando la conexión…';
-  DB.driveVideos={url,clave,_m:Date.now()};
-  try{const r=await _gdPost({accion:'ping'});if(r&&r.ok){save();msg.style.color='var(--green)';msg.textContent='✅ Conectado. Los videos van a subirse solos.';setTimeout(()=>{closeModal('modal-gdcfg');vidSubirAhora();try{_vidAvisoRender();}catch(e){}},900);}
+  DB.driveVideos={...(DB.driveVideos||{}),url,clave,_m:Date.now()};
+  try{const r=await _gdPost({accion:'ping'});if(r&&r.ok){if(r.limite)_gdEstado({uso:r.usado,limite:r.limite});else save();msg.style.color='var(--green)';msg.textContent='✅ Conectado. Los videos van a subirse solos.';setTimeout(()=>{closeModal('modal-gdcfg');vidSubirAhora();try{_vidAvisoRender();}catch(e){}},900);}
     else{msg.style.color='var(--red)';msg.textContent='Respondió, pero dice: '+((r&&r.error)||'error')+'. Revisá la clave.';}}
   catch(e){msg.style.color='var(--red)';msg.textContent='No pude conectar: revisá la dirección y que tengas internet.';}
 }
@@ -9832,6 +9834,7 @@ async function _gdSubirBlob(blob,nombre,mime){
   const datos=await _blobB64(blob);
   const r=await _gdPost({accion:'subir',nombre,mime:mime||'video/mp4',datos});
   if(!r||!r.ok||!r.id)throw new Error('Drive no guardó el video: '+((r&&r.error)||'sin respuesta'));
+  if(r.limite)_gdEstado({uso:r.usado,limite:r.limite});
   return r.id;
 }
 function _vidPendientes(){ // adjuntos de video que todavía no están en Drive (en relevamientos guardados y en el que se está editando)
@@ -9861,20 +9864,36 @@ async function vidSubirAhora(manual){
       mostrarSnackbar('⏫ Subiendo video '+(ok+1)+' de '+pend.length+'…','blue');
       try{
         const driveId=await _gdSubirBlob(m.blob,(a.nombre||'Video')+' · '+(a.id.slice(-5))+(/mp4/.test(m.mime||'')?'.mp4':'.webm'),m.mime);
-        _vidMarcarSubido(a.id,driveId);await idbDel('v-'+a.id);ok++;save();
+        _vidMarcarSubido(a.id,driveId);await idbDel('v-'+a.id);ok++;save();_gdEstado({ultimoOk:Date.now(),error:null});
         try{_adjRender();}catch(e){}
-      }catch(e){falla=e.message||'No se pudo subir';break;}
+      }catch(e){falla=e.message||'No se pudo subir';_gdEstado({error:{msg:falla.slice(0,160),ts:Date.now()}});break;}
     }
     if(ok)mostrarSnackbar('✅ '+ok+' video'+(ok>1?'s':'')+' en tu Drive de videos'+(sinCopia?' · '+sinCopia+' están en otro equipo':''),'green');
     if(falla)mostrarSnackbar('🎥 '+falla+' (queda pendiente, se reintenta)','amber');
   }catch(e){mostrarSnackbar('🎥 '+(e.message||'No se pudo subir'),'red');}
   _gdBusy=false;
   try{_vidAvisoRender();}catch(e){}
+  try{badgeRevisarProgramar(500);}catch(e){}
 }
 window.addEventListener('online',()=>setTimeout(()=>vidSubirAhora(false),2500));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>vidSubirAhora(false),2500);});
 setInterval(()=>{if(navigator.onLine!==false)vidSubirAhora(false);},45000);
 setTimeout(()=>vidSubirAhora(false),6000);
+// Avisos en "Para revisar" (y en el globito): falta conectar, videos trabados, falla de subida, Drive lleno
+function vidAlertas(){
+  const c=DB.driveVideos||{},pend=_vidPendientes(),cfg=gdConfigurado(),out=[];
+  const mk=(txt,det,abrir)=>({k:'dup',o:{icono:'🎥',txt,tipo:'Drive de videos',det,abrir}});
+  const gb=x=>(x/1073741824).toFixed(1);
+  if(pend.length&&!cfg)out.push(mk(pend.length+' video'+(pend.length>1?'s':'')+' sin subir: falta conectar Drive','Tocá para conectar','gdCfgAbrir()'));
+  const viejos=pend.filter(a=>Date.now()-(a.ts||0)>6*3600000);
+  const errReciente=c.error&&(Date.now()-c.error.ts<3*86400000)&&(!c.ultimoOk||c.ultimoOk<c.error.ts);
+  const lleno=errReciente&&/quota|storage|espacio|full|lleno|capacidad/i.test(c.error.msg||'');
+  if(lleno)out.push(mk('El Drive de videos está LLENO: no se pueden subir más videos','Liberá espacio en la cuenta '+GD_EMAIL+' (drive.google.com) y tocá para reintentar','vidSubirAhora(true)'));
+  else if(cfg&&errReciente)out.push(mk('Falló la subida de videos a Drive: '+c.error.msg,'Se reintenta sola. Tocá para probar ahora','vidSubirAhora(true)'));
+  else if(cfg&&viejos.length)out.push(mk(viejos.length+' video'+(viejos.length>1?'s':'')+' sin subir hace más de 6 horas','Abrí la app con internet o tocá para reintentar (si se grabaron en otro equipo, hay que abrir la app en ese)','vidSubirAhora(true)'));
+  if(c.limite&&c.uso/c.limite>=0.85&&!lleno)out.push(mk('Drive de videos casi lleno: '+Math.round(100*c.uso/c.limite)+'% usado ('+gb(c.uso)+' de '+gb(c.limite)+' GB)','Vaciá videos viejos en drive.google.com con la cuenta '+GD_EMAIL,"window.open('https://drive.google.com/drive/my-drive?authuser="+encodeURIComponent(GD_EMAIL)+"','_blank')"));
+  return out;
+}
 function _vidAvisoRender(){
   const n=_vidPendientes().length;
   const cfgOk=gdConfigurado();
