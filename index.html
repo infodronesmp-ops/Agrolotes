@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v298</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v299</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1951,6 +1951,18 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 </div>
 
 <!-- ══ MODAL CULTIVO ══ -->
+<div class="mo" id="modal-gdcfg">
+  <div class="modal" style="max-width:460px">
+    <div class="mh"><span class="mt">🔗 Conectar Drive de videos</span><button class="mx" onclick="closeModal('modal-gdcfg')">✕</button></div>
+    <div class="mb">
+      <div class="muted" style="font-size:12px;margin-bottom:8px">Se hace una sola vez: queda guardado y se comparte con tus otros equipos.</div>
+      <div class="field"><label>Dirección (la que termina en /exec)</label><input type="text" id="gdc-url" class="fi" placeholder="https://script.google.com/macros/s/.../exec"></div>
+      <div class="field"><label>Clave</label><input type="text" id="gdc-clave" class="fi" placeholder="la clave que te pasé"></div>
+      <div id="gdc-msg" style="font-size:13px;min-height:18px"></div>
+    </div>
+    <div class="mf"><button class="btn bs" onclick="closeModal('modal-gdcfg')">Cancelar</button><button class="btn bp" onclick="gdCfgGuardar()">Probar y guardar</button></div>
+  </div>
+</div>
 <div class="mo" id="modal-vidrec">
   <div class="modal" style="max-width:480px">
     <div class="mh"><span class="mt">🎥 Grabar video</span><button class="mx" onclick="vidRecCerrar()">✕</button></div>
@@ -1962,7 +1974,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
         <button type="button" id="vr-btn-rec" class="btn bp" style="padding:14px 22px;font-size:16px" onclick="vidRecToggle()">⏺ Grabar</button>
         <button type="button" id="vr-btn-ok" class="btn bb" style="padding:14px 22px;font-size:16px;display:none" onclick="vidRecGuardar()">✔ Guardar video</button>
       </div>
-      <div class="muted" style="font-size:11px;margin-top:8px">Máximo 3 minutos por video.</div>
+      <div class="muted" style="font-size:11px;margin-top:8px">Máximo 3 minutos por video. <a href="#" onclick="event.preventDefault();gdCfgAbrir()">⚙️ Conexión con Drive</a></div>
     </div>
   </div>
 </div>
@@ -2721,6 +2733,7 @@ let DB=(()=>{try{return JSON.parse(localStorage.getItem(SK))||ddb();}catch{retur
   if(!DB.loteCultivos||typeof DB.loteCultivos!=='object')DB.loteCultivos={};
   if(!DB.loteSinCultivo||typeof DB.loteSinCultivo!=='object')DB.loteSinCultivo={};
   if(!DB.loteDestino||typeof DB.loteDestino!=='object')DB.loteDestino={};
+  if(!DB.driveVideos||typeof DB.driveVideos!=='object')DB.driveVideos={};
   if(!DB.campanaActiva)DB.campanaActiva=(DB.campanas||[]).slice(-1)[0]||'2025/26';
   if(!Array.isArray(DB.subcoadyuvantes))DB.subcoadyuvantes=[];
   if(!Array.isArray(DB.tareasRecurrentes))DB.tareasRecurrentes=[];
@@ -8434,7 +8447,7 @@ function _rapAdjRender(){
   box.innerHTML=
     (fotos.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${fotos.map(a=>`<div style="position:relative"><img id="adj-th-${a.id}" alt="foto" style="width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--border)"><button type="button" onclick="adjQuitar('${a.id}')" style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border:none;border-radius:50%;width:24px;height:24px;font-size:13px;cursor:pointer">✕</button></div>`).join('')}</div>`:'')
     +audios.map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span id="adj-au-${a.id}"><button type="button" class="btn bs" onclick="adjEscuchar('${a.id}')">▶ Escuchar (${_fmtSeg(a.dur)})</button></span><button type="button" class="btn bs bxs" onclick="adjAudioAbrir('${a.id}')">↗</button><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div>`).join('')
-    +_relevAdj.filter(a=>a.tipo==='vidsub').map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px;flex-wrap:wrap"><span>🎥 ${hEsc(a.nombre)} · ${_fmtSeg(a.dur)} · ${a.mb} MB — <strong>⏳ esperando subir a Drive</strong></span><button type="button" class="btn bp bxs" onclick="vidSubirAhora()">⏫ Subir</button><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div>`).join('')
+    +_relevAdj.filter(a=>a.tipo==='vidsub').map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px;flex-wrap:wrap"><span>🎥 ${hEsc(a.nombre)} · ${_fmtSeg(a.dur)} · ${a.mb} MB — <strong>⏳ esperando subir a Drive</strong></span><button type="button" class="btn bp bxs" onclick="vidSubirAhora(true)">⏫ Subir</button><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div>`).join('')
     +_relevAdj.filter(a=>a.tipo==='link'&&a.drive).map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px"><a href="${hEsc(a.url)}" target="_blank" rel="noopener noreferrer" class="btn bs">▶ ${hEsc(a.nombre)} (Drive)</a><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div>`).join('')
     +vids.map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px"><span>🎬 ${hEsc(a.ref||'Video')}</span><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div>`).join('')
     +(!_relevAdj.length?'<div class="muted" style="font-size:13px;text-align:center;padding:4px">Todavía no cargaste nada.</div>':'');
@@ -9791,55 +9804,35 @@ function renderMejoraDetail(){
 // lista liviana r.adjuntos=[{id,tipo:'foto'|'audio'|'link',...}].
 // Se guardan PRIMERO en el celu (IndexedDB) y se suben solos cuando hay internet.
 // ═══ VIDEOS → Google Drive (cuenta propia solo para videos) ═══
-// La app graba el video en calidad media, lo guarda en el celu y lo sube a la carpeta "AgroLotes Videos" de esa cuenta.
-// En el relevamiento queda el enlace. Permiso mínimo (drive.file): la app solo ve los archivos que ella misma creó.
-const GD_CLIENT_ID='396179805968-v54m0qe3o21gm2ihdg2d036sc63ioroc.apps.googleusercontent.com';
+// La app graba el video en calidad media, lo guarda en el celu y lo manda a un pequeño programa (Apps Script) que vive en la cuenta
+// de videos y lo guarda en la carpeta "AgroLotes Videos" de ese Drive. En el relevamiento queda el enlace. Sin ventanas de permiso.
 const GD_EMAIL='agrolotesbackup@gmail.com';
-const GD_SCOPE='https://www.googleapis.com/auth/drive.file';
 const VID_MAX_SEG=180;
-let _gdTok=null,_gdTokExp=0,_gdBusy=false;
-function gdLocal(){try{return JSON.parse(localStorage.getItem('agrolotes_gd')||'{}')||{};}catch(e){return {};}}
-function gdLocalSet(o){try{localStorage.setItem('agrolotes_gd',JSON.stringify({...gdLocal(),...o}));}catch(e){}}
-function _gdCargarGIS(){
-  if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();
-  return new Promise((ok,mal)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>ok();sc.onerror=()=>mal(new Error('No pude cargar el acceso de Google (¿sin internet?)'));document.head.appendChild(sc);});
+let _gdBusy=false;
+function gdCfg(){const c=(DB.driveVideos&&typeof DB.driveVideos==='object')?DB.driveVideos:{};return {url:c.url||'',clave:c.clave||''};}
+function gdConfigurado(){const c=gdCfg();return !!(c.url&&c.clave);}
+function _gdPost(obj){
+  const c=gdCfg();
+  return fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...obj,clave:c.clave})}).then(r=>r.json());
 }
-// Pide permiso (hay que llamarla desde un toque del usuario). Verifica que sea la cuenta de videos y no tu Gmail de siempre.
-async function gdToken(){
-  if(_gdTok&&Date.now()<_gdTokExp-60000)return _gdTok;
-  await _gdCargarGIS();
-  const tok=await new Promise((ok,mal)=>{
-    const tc=google.accounts.oauth2.initTokenClient({client_id:GD_CLIENT_ID,scope:GD_SCOPE,hint:GD_EMAIL,prompt:'',
-      callback:r=>{if(r&&r.access_token)ok(r);else mal(new Error((r&&r.error_description)||(r&&r.error)||'Google no dio el permiso'));},
-      error_callback:e=>mal(new Error('Se canceló el permiso de Google'+(e&&e.type?' ('+e.type+')':'')))});
-    tc.requestAccessToken({hint:GD_EMAIL});
-  });
-  // ¿es la cuenta correcta?
-  let mail='';
-  try{const r=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+tok.access_token}});const j=await r.json();mail=(j.user&&j.user.emailAddress||'').toLowerCase();}catch(e){}
-  if(mail&&mail!==GD_EMAIL){try{google.accounts.oauth2.revoke(tok.access_token);}catch(e){}throw new Error('Elegiste la cuenta '+mail+'. Para los videos tenés que elegir '+GD_EMAIL);}
-  _gdTok=tok.access_token;_gdTokExp=Date.now()+(Number(tok.expires_in)||3500)*1000;
-  gdLocalSet({conectado:true});
-  return _gdTok;
+function _blobB64(blob){return new Promise((ok,mal)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=()=>mal(new Error('No pude leer el video'));fr.readAsDataURL(blob);});}
+// ── Configuración (una sola vez; se comparte entre tus equipos) ──
+function gdCfgAbrir(){const c=gdCfg();document.getElementById('gdc-url').value=c.url;document.getElementById('gdc-clave').value=c.clave;document.getElementById('gdc-msg').textContent='';openModal('modal-gdcfg');}
+async function gdCfgGuardar(){
+  const url=document.getElementById('gdc-url').value.trim(),clave=document.getElementById('gdc-clave').value.trim(),msg=document.getElementById('gdc-msg');
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(url)){msg.style.color='var(--red)';msg.textContent='La dirección tiene que empezar con https://script.google.com/macros/s/ y terminar en /exec';return;}
+  if(!clave){msg.style.color='var(--red)';msg.textContent='Falta la clave';return;}
+  msg.style.color='';msg.textContent='Probando la conexión…';
+  DB.driveVideos={url,clave,_m:Date.now()};
+  try{const r=await _gdPost({accion:'ping'});if(r&&r.ok){save();msg.style.color='var(--green)';msg.textContent='✅ Conectado. Los videos van a subirse solos.';setTimeout(()=>{closeModal('modal-gdcfg');vidSubirAhora();try{_vidAvisoRender();}catch(e){}},900);}
+    else{msg.style.color='var(--red)';msg.textContent='Respondió, pero dice: '+((r&&r.error)||'error')+'. Revisá la clave.';}}
+  catch(e){msg.style.color='var(--red)';msg.textContent='No pude conectar: revisá la dirección y que tengas internet.';}
 }
-async function _gdCarpeta(tok){
-  const L=gdLocal();if(L.folderId)return L.folderId;
-  const H={Authorization:'Bearer '+tok};
-  const q=encodeURIComponent("name='AgroLotes Videos' and mimeType='application/vnd.google-apps.folder' and trashed=false");
-  const r=await fetch('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)',{headers:H});
-  const j=await r.json();let id=j.files&&j.files[0]&&j.files[0].id;
-  if(!id){const c=await fetch('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({name:'AgroLotes Videos',mimeType:'application/vnd.google-apps.folder'})});const cj=await c.json();id=cj.id;}
-  if(!id)throw new Error('No pude crear la carpeta en Drive');
-  gdLocalSet({folderId:id});return id;
-}
-async function _gdSubirBlob(tok,blob,nombre,mime){
-  const folder=await _gdCarpeta(tok);
-  const ini=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':mime||'video/mp4'},body:JSON.stringify({name:nombre,parents:[folder]})});
-  if(!ini.ok)throw new Error('Drive rechazó el inicio de la subida ('+ini.status+')');
-  const url=ini.headers.get('Location');if(!url)throw new Error('Drive no dio la dirección de subida');
-  const up=await fetch(url,{method:'PUT',headers:{'Content-Type':mime||'video/mp4'},body:blob});
-  if(!up.ok)throw new Error('Falló la subida a Drive ('+up.status+')');
-  const j=await up.json();return j.id;
+async function _gdSubirBlob(blob,nombre,mime){
+  const datos=await _blobB64(blob);
+  const r=await _gdPost({accion:'subir',nombre,mime:mime||'video/mp4',datos});
+  if(!r||!r.ok||!r.id)throw new Error('Drive no guardó el video: '+((r&&r.error)||'sin respuesta'));
+  return r.id;
 }
 function _vidPendientes(){ // adjuntos de video que todavía no están en Drive (en relevamientos guardados y en el que se está editando)
   const out=[];const vistos=new Set();
@@ -9854,31 +9847,38 @@ function _vidMarcarSubido(id,driveId){
   (DB.relevamientos||[]).forEach(r=>{(r.adjuntos||[]).forEach(a=>{if(a.id===id&&a.tipo==='vidsub'){mut(a);r._m=Date.now();}});});
   (_relevAdj||[]).forEach(a=>{if(a.id===id&&a.tipo==='vidsub')mut(a);});
 }
-// Sube todos los videos que esperan. Va con un toque del usuario (Google pide permiso desde un botón).
-async function vidSubirAhora(){
+// Sube los videos que esperan (en segundo plano cuando hay señal, o con el botón "Subir ahora")
+async function vidSubirAhora(manual){
   if(_gdBusy)return;
-  const pend=_vidPendientes();if(!pend.length){mostrarSnackbar('No hay videos esperando','blue');return;}
-  if(navigator.onLine===false){mostrarSnackbar('Sin internet: quedan guardados en el celu y se suben cuando haya señal','amber');return;}
-  _gdBusy=true;let ok=0,sinCopia=0;
+  const pend=_vidPendientes();if(!pend.length){if(manual)mostrarSnackbar('No hay videos esperando','blue');return;}
+  if(!gdConfigurado()){if(manual!==false)gdCfgAbrir();return;}
+  if(navigator.onLine===false){if(manual)mostrarSnackbar('Sin internet: quedan guardados en el celu y se suben cuando haya señal','amber');return;}
+  _gdBusy=true;let ok=0,sinCopia=0,falla='';
   try{
-    const tok=await gdToken();
     for(const a of pend){
       const m=await idbGet('v-'+a.id);
       if(!m||!m.blob){sinCopia++;continue;} // se grabó en otro equipo: ese equipo lo tiene que subir
       mostrarSnackbar('⏫ Subiendo video '+(ok+1)+' de '+pend.length+'…','blue');
-      const driveId=await _gdSubirBlob(tok,m.blob,(a.nombre||'Video')+' · '+(a.id.slice(-5))+(/mp4/.test(m.mime||'')?'.mp4':'.webm'),m.mime);
-      _vidMarcarSubido(a.id,driveId);await idbDel('v-'+a.id);ok++;save();
-      try{_adjRender();}catch(e){}
+      try{
+        const driveId=await _gdSubirBlob(m.blob,(a.nombre||'Video')+' · '+(a.id.slice(-5))+(/mp4/.test(m.mime||'')?'.mp4':'.webm'),m.mime);
+        _vidMarcarSubido(a.id,driveId);await idbDel('v-'+a.id);ok++;save();
+        try{_adjRender();}catch(e){}
+      }catch(e){falla=e.message||'No se pudo subir';break;}
     }
     if(ok)mostrarSnackbar('✅ '+ok+' video'+(ok>1?'s':'')+' en tu Drive de videos'+(sinCopia?' · '+sinCopia+' están en otro equipo':''),'green');
-    else if(sinCopia)mostrarSnackbar('Esos videos se grabaron en otro equipo: hay que subirlos desde ese','amber');
+    if(falla)mostrarSnackbar('🎥 '+falla+' (queda pendiente, se reintenta)','amber');
   }catch(e){mostrarSnackbar('🎥 '+(e.message||'No se pudo subir'),'red');}
   _gdBusy=false;
   try{_vidAvisoRender();}catch(e){}
 }
+window.addEventListener('online',()=>setTimeout(()=>vidSubirAhora(false),2500));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>vidSubirAhora(false),2500);});
+setInterval(()=>{if(navigator.onLine!==false)vidSubirAhora(false);},45000);
+setTimeout(()=>vidSubirAhora(false),6000);
 function _vidAvisoRender(){
   const n=_vidPendientes().length;
-  const html=n?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--rl);padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:13px">🎥 <strong>${n}</strong> video${n>1?'s esperan':' espera'} para subir a tu Drive</div><button type="button" class="btn bp bxs" onclick="vidSubirAhora()">⏫ Subir ahora</button></div>`:'';
+  const cfgOk=gdConfigurado();
+  const html=n?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--rl);padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:13px">🎥 <strong>${n}</strong> video${n>1?'s esperan':' espera'} para subir a tu Drive${cfgOk?'':' — falta conectar Drive'}</div><button type="button" class="btn bp bxs" onclick="${cfgOk?'vidSubirAhora(true)':'gdCfgAbrir()'}">${cfgOk?'⏫ Subir ahora':'🔗 Conectar'}</button></div>`:'';
   ['rap-vidaviso','rap-vidaviso-sel'].forEach(i=>{const b=document.getElementById(i);if(b)b.innerHTML=html;});
 }
 // ── Grabador ──
@@ -9886,7 +9886,6 @@ let _vrStream=null,_vrRec=null,_vrChunks=[],_vrT0=0,_vrTim=null,_vrBlob=null,_vr
 async function vidRecAbrir(){
   if(!navigator.mediaDevices||!window.MediaRecorder){mostrarSnackbar('Este navegador no puede grabar video acá: usá "cámara del celu"','amber');return;}
   _vrBlob=null;_vrChunks=[];
-  _gdCargarGIS().catch(()=>{}); // se adelanta la carga del acceso de Google
   document.getElementById('vr-btn-rec').style.display='';document.getElementById('vr-btn-rec').textContent='⏺ Grabar';document.getElementById('vr-btn-ok').style.display='none';
   document.getElementById('vr-tiempo').textContent='0:00';
   openModal('modal-vidrec');
@@ -9907,7 +9906,7 @@ function vidRecToggle(){
   const tipos=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
   _vrMime=tipos.find(t=>{try{return MediaRecorder.isTypeSupported(t);}catch(e){return false;}})||'';
   _vrChunks=[];
-  try{_vrRec=new MediaRecorder(_vrStream,{..._vrMime?{mimeType:_vrMime}:{},videoBitsPerSecond:900000,audioBitsPerSecond:48000});}catch(e){mostrarSnackbar('No pude empezar a grabar: '+e.message,'red');return;}
+  try{_vrRec=new MediaRecorder(_vrStream,{..._vrMime?{mimeType:_vrMime}:{},videoBitsPerSecond:700000,audioBitsPerSecond:48000});}catch(e){mostrarSnackbar('No pude empezar a grabar: '+e.message,'red');return;}
   _vrRec.ondataavailable=e=>{if(e.data&&e.data.size)_vrChunks.push(e.data);};
   _vrRec.onstop=()=>{
     _vrDur=Math.round((Date.now()-_vrT0)/1000);
@@ -9930,8 +9929,8 @@ async function vidRecGuardar(){
   _vrParar(true);_vrBlob=null;closeModal('modal-vidrec');
   try{_adjRender();}catch(e){}
   try{_rapAdjRender();}catch(e){}
-  // se sube ahora mismo (el toque en "Guardar" es el permiso que pide Google)
-  setTimeout(()=>vidSubirAhora(),400);
+  setTimeout(()=>vidSubirAhora(false),400); // se sube solo apenas hay señal
+  if(!gdConfigurado())setTimeout(()=>gdCfgAbrir(),600);
 }
 const ADJ_MAX_FOTOS=8,ADJ_MAX_AUDIOS=5,ADJ_AUDIO_SEG=180;
 let _relevAdj=[],_adjNuevos=[],_adjQuitados=[];
@@ -10240,7 +10239,7 @@ function _adjRender(){
   box.innerHTML=
     (fotos.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${fotos.map(a=>`<div style="position:relative"><img id="adj-th-${a.id}" alt="foto" style="width:84px;height:84px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:zoom-in;background:var(--bg2)" onclick="adjVer('${a.id}')"><button type="button" class="btn bs bxs" style="position:absolute;top:-6px;right:-6px;padding:0 5px;border-radius:50%" title="Quitar foto" onclick="adjQuitar('${a.id}')">✕</button></div>`).join('')}</div>`:'')
     +(audios.length?audios.map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span id="adj-au-${a.id}"><button type="button" class="btn bs bxs" onclick="adjEscuchar('${a.id}')">▶ Escuchar nota (${_fmtSeg(a.dur)})</button></span><button type="button" class="btn bs bxs" title="Abrir en otra pestaña (desde ahí se puede descargar y compartir)" onclick="adjAudioAbrir('${a.id}')">↗ Abrir</button><button type="button" class="btn bs bxs" title="Quitar nota" onclick="adjQuitar('${a.id}')">✕</button></div>`).join(''):'')
-    +_relevAdj.filter(a=>a.tipo==='vidsub').map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;font-size:13px"><span>🎥 ${hEsc(a.nombre)} · ${_fmtSeg(a.dur)} · ${a.mb} MB — <strong>⏳ esperando subir a Drive</strong></span><button type="button" class="btn bp bxs" onclick="vidSubirAhora()">⏫ Subir</button><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div>`).join('')
+    +_relevAdj.filter(a=>a.tipo==='vidsub').map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;font-size:13px"><span>🎥 ${hEsc(a.nombre)} · ${_fmtSeg(a.dur)} · ${a.mb} MB — <strong>⏳ esperando subir a Drive</strong></span><button type="button" class="btn bp bxs" onclick="vidSubirAhora(true)">⏫ Subir</button><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div>`).join('')
     +(vps.length?vps.map(a=>`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--r);padding:6px 8px;margin-bottom:6px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">🎥 Video pendiente — falta el enlace</div>${a.ref?`<div class="muted" style="font-size:11px;margin-bottom:5px">📱 En el celu: ${hEsc(a.ref)}. Buscalo en la galería a esa hora.</div>`:''}<div class="rf" style="gap:6px;flex-wrap:wrap"><input type="text" id="adj-vp-${a.id}" class="fi" placeholder="Pegá el enlace del video" style="flex:1;min-width:140px"><button type="button" class="btn bs bxs" onclick="adjVpPegar('${a.id}')">📋 Pegar</button><button type="button" class="btn bp bxs" onclick="adjVpListo('${a.id}')">Listo</button><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div></div>`).join(''):'')
     +(links.length?links.map(a=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><a href="${hEsc(a.url)}" target="_blank" rel="noopener noreferrer" class="btn bs bxs">▶ ${hEsc(a.nombre)}</a><span class="muted" style="font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px">${hEsc(a.url)}</span><button type="button" class="btn bs bxs" onclick="adjQuitar('${a.id}')">✕</button></div>`).join(''):'')
     +(!_relevAdj.length?'<div class="muted" style="font-size:11px">Todavía no hay nada adjunto.</div>':'');
@@ -17534,7 +17533,7 @@ function confirmarImportacionBackup(){
   ['clientes','campos','lotes','relevamientos','productos','malezas','actividades','ots','campanas','cultivos','tareasRecurrentes','mejoras','hitos','recurrentesOmitidas','responsables'].forEach(k=>{
     if(!Array.isArray(DB[k]))DB[k]=[];
   });
-  ['loteCultivos','loteSinCultivo','loteDestino'].forEach(k=>{if(!DB[k]||typeof DB[k]!=='object')DB[k]={};});
+  ['loteCultivos','loteSinCultivo','loteDestino','driveVideos'].forEach(k=>{if(!DB[k]||typeof DB[k]!=='object')DB[k]={};});
   if(!Array.isArray(DB.hitoTipos)||!DB.hitoTipos.length)DB.hitoTipos=hitoTiposBase();
   if(!DB.cierreCultivo||typeof DB.cierreCultivo!=='object')DB.cierreCultivo=cierreCultivoDefault();
   if(!DB.cierreOverride||typeof DB.cierreOverride!=='object')DB.cierreOverride={};
