@@ -447,12 +447,12 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v302</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v303</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
     <button class="nb" onclick="navTo('pendientes')"><span>📝</span> Pendientes de campo</button>
-    <button class="nb active" onclick="navTo('vistas-venc')"><span>👁</span> Vistas</button>
+    <button class="nb active" onclick="navTo('vistas-sem')"><span>👁</span> Vistas</button>
     <button class="nb" onclick="navTo('actividades')"><span>🗓️</span> Actividades</button>
     <button class="nb" onclick="navTo('relevamientos')"><span>🔍</span> Relevamientos</button>
     <button class="nb" onclick="navTo('papelera')"><span>🗑️</span> Papelera</button>
@@ -1310,6 +1310,10 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
     </div>
 
     <!-- VISTAS -->
+    <div class="page" id="page-vistas-sem">
+      <div class="vbar filters ph" id="vsem-bar"></div>
+      <div id="vsem-out" style="overflow:auto"></div>
+    </div>
     <div class="page" id="page-vistas-venc">
       <div class="vbar filters ph" id="vvenc-bar"></div>
       <div id="vvenc-bulk" class="vbulk ph"></div>
@@ -5917,6 +5921,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 
 // ══ NAV ══
 const PM={
+  'vistas-sem':{t:'Vistas · Actividades semanales',s:'Lo que viene esta semana y la próxima, agrupado como prefieras'},
   'vistas-venc':{t:'Vistas · Por vencimiento',s:'Cada lote en una fila — qué venció, qué vence esta semana, la próxima y en los próximos 30 días'},
   'vistas-estado':{t:'Vistas · Por estado',s:'Pendientes y realizadas, agrupadas como prefieras'},
   'vistas-tipo':{t:'Vistas · Por tipo de actividad',s:'Un lote por fila y un tipo de actividad por columna — elegí qué tipos ver'},
@@ -5975,7 +5980,7 @@ function navTo(id,params={}){
   const _cont=document.querySelector('.content');if(_cont)_cont.scrollTop=0;
   document.querySelectorAll('.nb').forEach(b=>{if((b.getAttribute('onclick')||'').includes("'"+id+"'"))b.classList.add('active');});
   if(typeof VISTAS_IDS!=='undefined'&&VISTAS_IDS.includes(id)){
-    document.querySelectorAll('.nb').forEach(b=>{if((b.getAttribute('onclick')||'').includes("'vistas-venc'"))b.classList.add('active');});
+    document.querySelectorAll('.nb').forEach(b=>{if((b.getAttribute('onclick')||'').includes("'vistas-sem'"))b.classList.add('active');});
     vistasNavInject(id);
   }
   document.getElementById('tb-title').textContent=PM[id].t;
@@ -6013,6 +6018,7 @@ function navTo(id,params={}){
   if(id==='tareas-recurrentes')renderTareasRecurrentes();
   if(id==='tarea-instancias') abrirTareaInstancias(params.tareaId);
   if(id==='hitos')           renderHitos();
+  if(id==='vistas-sem')      renderVistasSem();
   if(id==='vistas-venc')     renderVistasVenc();
   if(id==='vistas-estado')   renderVistasEstado();
   if(id==='vistas-tipo')     renderVistasTipo();
@@ -16976,8 +16982,9 @@ function crc32(buf){
 // VISTAS — solapa única que reemplaza Tablero / Calendario / Planificación como entrada.
 // No guarda nada propio: todo se calcula en el momento a partir de relevamientos y actividades.
 // ══════════════════════════════════════════════
-const VISTAS_IDS=['vistas-mes','vistas-venc','vistas-estado','vistas-tipo','calendario','planificacion','vistas-cultivo'];
+const VISTAS_IDS=['vistas-sem','vistas-mes','vistas-venc','vistas-estado','vistas-tipo','calendario','planificacion','vistas-cultivo'];
 const VISTAS_TABS=[
+  {id:'vistas-sem',t:'📅 Actividades semanales'},
   {id:'vistas-mes',t:'🎯 Este mes'},
   {id:'vistas-venc',t:'⏰ Por vencimiento'},
   {id:'vistas-estado',t:'✅ Por estado'},
@@ -16997,7 +17004,8 @@ function vistasNavInject(id){
 }
 function vistasRefrescarSuave(){
   const pg=document.querySelector('.page.active')?.id;
-  if(pg==='page-vistas-venc')vvOut();
+  if(pg==='page-vistas-sem')vsemOut();
+  else if(pg==='page-vistas-venc')vvOut();
   else if(pg==='page-vistas-estado')vestOut();
   else if(pg==='page-vistas-tipo')vtipoOut();
   else if(pg==='page-vistas-cultivo')vculOut();
@@ -17007,7 +17015,8 @@ function vistasLimpiar(){
   ['vv-cli','vv-campo','vv-cult','vv-tipo','vv-resp'].forEach(f=>_mselGet(f).clear());
   _vv.q='';_vv.soloPend=false;_vv.soloSin=false;_vv.neg={cli:false,campo:false,cult:false,tipo:false,resp:false};
   const pg=document.querySelector('.page.active')?.id;
-  if(pg==='page-vistas-venc')renderVistasVenc();
+  if(pg==='page-vistas-sem')renderVistasSem();
+  else if(pg==='page-vistas-venc')renderVistasVenc();
   else if(pg==='page-vistas-estado')renderVistasEstado();
   else if(pg==='page-vistas-tipo')renderVistasTipo();
   else if(pg==='page-vistas-cultivo')renderVistasCultivo();
@@ -17081,7 +17090,7 @@ function vQtxt(it,ctx){
 // Cada filtro puede ser "contiene" (normal) o "NO contiene" (_vv.neg[k]).
 function vOk(k,set,match){return !set.size||(_vv.neg[k]?!match:match);}
 function vNegToggle(k){_vv.neg[k]=!_vv.neg[k];const pg=document.querySelector('.page.active')?.id;
-  if(pg==='page-vistas-venc')renderVistasVenc();else if(pg==='page-vistas-estado')renderVistasEstado();else if(pg==='page-vistas-tipo')renderVistasTipo();else if(pg==='page-vistas-cultivo')renderVistasCultivo();}
+  if(pg==='page-vistas-sem')renderVistasSem();else if(pg==='page-vistas-venc')renderVistasVenc();else if(pg==='page-vistas-estado')renderVistasEstado();else if(pg==='page-vistas-tipo')renderVistasTipo();else if(pg==='page-vistas-cultivo')renderVistasCultivo();}
 function vNegBtn(k){return`<button type="button" class="vneg${_vv.neg[k]?' on':''}" onclick="vNegToggle('${k}')" title="Tocá para cambiar entre CONTIENE y NO CONTIENE">${_vv.neg[k]?'NO contiene':'contiene'}</button>`;}
 // forcePos: ignora el "no contiene" del Tipo (se usa para saber qué lotes SÍ lo tienen)
 function vFiltrar(items,ctx,forcePos){
@@ -17140,6 +17149,97 @@ function vChipHtml(it,R,pref){
   const full=txt+(it.codigo?' ['+it.codigo+']':'')+(it.mejora?' · 💡 '+it.mejora:'')+(it.rec?' · 🔁 recurrente':'')+(it.resp?' · 👤 '+it.resp:'')+(it.ini?' · desde '+vFmtL(it.ini):'')+(it.lim?' · límite '+vFmtL(it.lim):'');
   const ck=window._vChk?`<input type="checkbox" class="vck" title="Tildar esta actividad (para cambiarle la fecha sola)" ${_vv.selIt.has(it.kind+':'+it.id)?'checked':''} onclick="event.stopPropagation();vvSelIt('${it.kind}:${it.id}',this.checked)" style="margin:0 4px 0 0;vertical-align:middle;cursor:pointer">`:'';
   return`<div class="vchip ${cls}${fut}" style="background:hsla(${H},70%,50%,.17);border-left-color:hsl(${H},62%,45%)" title="${hEsc(full)}" onclick="event.stopPropagation();vAbrir('${it.kind}','${it.id}')">${ck}<span class="vd">${b==='venc'?'⚠ ':''}${vFmt(it.ref)}</span>${pref?`<strong>${hEsc(pref)}</strong> · `:''}${it.icono} ${hEsc(vTxt(txt,38))}${it.mejora?' 💡':''}${it.rec?' 🔁':''}${it.resp?` <span class="vresp">👤 ${hEsc(vTxt(it.resp,14))}</span>`:''}${window._vChk&&it.kind==='A'&&it.tipo==='Aplicación'?`<span class="vdup" title="Orden de trabajo" onclick="event.stopPropagation();navTo('ot',{ids:['${it.id}']})">📋</span>`:''}${window._vChk?`<span class="vdup" title="Duplicar esta ${it.kind==='R'?'relevamiento':'actividad'} (la copia se abre para editar)" onclick="event.stopPropagation();vDuplicar('${it.kind}','${it.id}')">📄</span>`:''}</div>`;
+}
+
+// ══ ACTIVIDADES SEMANALES: esta semana (o esta y la próxima), sin día por día, agrupado en 2 niveles desplegables ══
+const _vsem={per:'sem2',venc:true,est:'pend',g1:'cli',g2:'campo',cerr:new Set()};
+const VSEM_CRIT=[['cli','Cliente'],['campo','Campo'],['lote','Lote'],['cultivo','Cultivo'],['tipo','Tipo de actividad'],['resp','Responsable'],['sem','Semana (vencidas / esta / próxima)'],['dia','Día de vencimiento'],['ninguno','— ninguno —']];
+function renderVistasSem(){
+  const opt=(v,cur,t)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`;
+  const crit=cur=>VSEM_CRIT.map(c=>opt(c[0],cur,c[1])).join('');
+  vBarra('vsem',`<select class="fi" style="width:175px" onchange="_vsem.per=this.value;vsemOut()" title="Qué período mirar">${opt('sem',_vsem.per,'📅 Solo esta semana')}${opt('sem2',_vsem.per,'📅 Esta y la próxima semana')}</select>
+    <label style="font-size:12px;display:flex;gap:4px;align-items:center" title="Las que ya pasaron su fecha límite y siguen pendientes"><input type="checkbox" ${_vsem.venc?'checked':''} onchange="_vsem.venc=this.checked;vsemOut()"> Con vencidas</label>
+    <select class="fi" style="width:150px" onchange="_vsem.est=this.value;vsemOut()" title="Estado">${opt('pend',_vsem.est,'Estado: Pendientes')}${opt('real',_vsem.est,'Estado: Realizadas (7 días)')}${opt('todas',_vsem.est,'Estado: Ambas')}</select>
+    <span class="muted" style="font-size:11px">Agrupar 1</span><select class="fi" style="width:140px" onchange="_vsem.g1=this.value;vsemOut()">${crit(_vsem.g1)}</select>
+    <span class="muted" style="font-size:11px">2</span><select class="fi" style="width:140px" onchange="_vsem.g2=this.value;vsemOut()">${crit(_vsem.g2)}</select>
+    <button class="btn bs bsm" onclick="vsemPlegar(false)" title="Abrir todos los grupos">▾ Abrir todo</button><button class="btn bs bsm" onclick="vsemPlegar(true)" title="Cerrar todos los grupos">▸ Cerrar todo</button>`);
+  vsemOut();
+}
+function vsemTog(k){if(_vsem.cerr.has(k))_vsem.cerr.delete(k);else _vsem.cerr.add(k);vsemOut();}
+function vsemPlegar(cerrar){
+  _vsem.cerr.clear();
+  if(cerrar)(_vsem._claves||[]).forEach(k=>_vsem.cerr.add(k));
+  vsemOut();
+}
+function vsemOut(){
+  const out=document.getElementById('vsem-out');if(!out)return;
+  const ctx=vCtx(),R=vRangos(),fin=_vsem.per==='sem'?R.finSem:R.finProx;
+  const desdeReal=vAdd(R.hoy,-7),DN=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  const est=_vsem.est;
+  let base=vItems().filter(it=>{
+    if(it.pend){
+      if(est==='real')return false;
+      if(!it.ref)return false;
+      if(it.ref<R.hoy)return _vsem.venc;
+      return it.ref<=fin;
+    }
+    return est!=='pend'&&it.real&&it.real>=desdeReal&&it.real<=R.hoy;
+  });
+  const items=vFiltrar(base,ctx,true);
+  const loteDe=it=>ctx.L[it.loteId]||(it.loteId?_findLote(x=>x.id===it.loteId):null)||null;
+  const nom=(o,fb)=>(o&&o.nombre)||fb;
+  const refDe=it=>it.pend?it.ref:it.real;
+  const G={
+    cli:it=>{const l=loteDe(it);return[nom(ctx.K[it.cliId||(l&&l.clienteId)],'(Sin cliente)'),0];},
+    campo:it=>{const l=loteDe(it);return[nom(ctx.C[it.campoId||(l&&l.campoId)],'(Sin campo)'),0];},
+    lote:it=>{const l=loteDe(it);return[nom(l,'(Sin lote)'),0];},
+    cultivo:it=>{const c=it.loteId?vCultivosLote(it.loteId.split('#')[0]).join(' / ')||'':'';return[c||'(Sin cultivo definido)',c?0:1];},
+    tipo:it=>[it.tipo||'—',0],
+    resp:it=>[it.resp||'(Sin responsable)',it.resp?0:1],
+    sem:it=>{if(!it.pend)return['✅ Realizadas',3];const r=it.ref;return r<R.hoy?['🔴 Vencidas',0]:r<=R.finSem?['Esta semana',1]:['Semana próxima',2];},
+    dia:it=>{if(!it.pend)return['✅ Realizadas',2e9];const r=it.ref;return r<R.hoy?['🔴 Vencidas',0]:[DN[vDow(r)]+' '+vFmt(r)+(r===R.hoy?' (hoy)':''),+r.replace(/-/g,'')];}
+  };
+  const fn=k=>k==='ninguno'?(()=>['',0]):G[k];
+  const f1=fn(_vsem.g1),f2=fn(_vsem.g2);
+  const t1=_vsem.g1!=='ninguno',t2=_vsem.g2!=='ninguno'&&_vsem.g2!==_vsem.g1;
+  // armar árbol
+  const root={};
+  items.forEach(it=>{
+    const a=f1(it),b=t2?f2(it):['',0];
+    const n1=root[a[0]]=root[a[0]]||{o:a[1],hijos:{},n:0};n1.n++;
+    const n2=n1.hijos[b[0]]=n1.hijos[b[0]]||{o:b[1],items:[]};n2.items.push(it);
+  });
+  const ord=(m)=>Object.keys(m).sort((x,y)=>(m[x].o-m[y].o)||naturalCmp(x,y));
+  const claves=[];
+  const filaIt=it=>{
+    const l=loteDe(it),H=vHue(it.tipo),r=refDe(it),venc=it.pend&&r&&r<R.hoy;
+    const dia=r?DN[vDow(r)]+' '+vFmt(r):'sin fecha';
+    return `<div onclick="vAbrir('${it.kind}','${it.id}')" style="cursor:pointer;display:flex;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--border);border-left:4px solid hsl(${H},62%,45%);font-size:12px;${it.pend?'':'opacity:.65'}">
+      <span style="min-width:74px;font-weight:600;${venc?'color:var(--red)':''}">${venc?'⚠ ':''}${dia}</span>
+      <span style="flex:1;min-width:0"><strong>${it.icono||''} ${hEsc(it.tipo)}</strong>${it.det?': '+hEsc(it.det):''}<br><span class="muted" style="font-size:11px">${l?hEsc(l.nombre):'—'}${it.rec?' · 🔁':''}${it.resp?' · 👤 '+hEsc(it.resp):''}${it.pend?'':' · ✅ hecha'}</span></span></div>`;
+  };
+  const cab=(k,txt,n,nivel)=>{
+    claves.push(k);const c=_vsem.cerr.has(k);
+    return `<div data-k="${hEsc(k)}" onclick="vsemTog(this.dataset.k)" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:${nivel===1?'8px 10px':'6px 10px 6px 22px'};background:${nivel===1?'var(--bg3,#e8efe9)':'var(--bg2)'};border-top:1px solid var(--border);font-weight:${nivel===1?700:600};font-size:${nivel===1?13:12}px"><span>${c?'▸':'▾'} ${hEsc(txt)}</span><span class="muted" style="font-size:11px">${n}</span></div>`;
+  };
+  let h='';
+  ord(root).forEach(k1=>{
+    const n1=root[k1],key1=_vsem.g1+':'+k1;
+    if(t1)h+=cab(key1,k1,n1.n+(n1.n===1?' actividad':' actividades'),1);
+    if(t1&&_vsem.cerr.has(key1))return;
+    ord(n1.hijos).forEach(k2=>{
+      const n2=n1.hijos[k2],key2=key1+'›'+_vsem.g2+':'+k2;
+      if(t2)h+=cab(key2,k2,n2.items.length+(n2.items.length===1?' actividad':' actividades'),2);
+      if(t2&&_vsem.cerr.has(key2))return;
+      n2.items.sort((a,b)=>(refDe(a)||'9').localeCompare(refDe(b)||'9')||String((loteDe(a)||{}).nombre||'').localeCompare(String((loteDe(b)||{}).nombre||'')))
+        .forEach(it=>{h+=filaIt(it);});
+    });
+  });
+  _vsem._claves=claves;
+  const lotes=new Set(items.map(i=>i.loteId).filter(Boolean)).size;
+  const per=_vsem.per==='sem'?'esta semana (hasta el '+vFmt(R.finSem)+')':'esta semana y la próxima (hasta el '+vFmt(R.finProx)+')';
+  const head=`<div class="muted" style="font-size:12px;margin:2px 0 8px"><strong>${items.length}</strong> actividad${items.length===1?'':'es'} en <strong>${lotes}</strong> lote${lotes===1?'':'s'} · ${per}${_vsem.venc&&est!=='real'?' + vencidas':''}</div>`;
+  out.innerHTML=head+(items.length?`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;max-width:900px;background:var(--bg)">${h}</div>`:'<div class="muted" style="padding:20px;text-align:center">No hay nada para ese período con estos filtros 🎉</div>');
 }
 // ══ POR VENCIMIENTO ══
 // Cartel de recurrentes: solo las que están en ventana AHORA o abren en los próximos 15 días.
@@ -17622,7 +17722,7 @@ generarTareasRecurrentesActivas();
 });
 actualizarCampanitaTareas();
 badgeRevisarProgramar(3000);setInterval(()=>{if(!document.hidden)badgeRevisarProgramar(10);},120000); // el cartel de Para revisar se mantiene solo (también cuando llegan datos de la nube)
-navTo('vistas-venc'); // la app abre en Vistas › Por vencimiento (próximos 30 días)
+navTo('vistas-sem'); // la app abre en Vistas › Actividades semanales
 window.addEventListener('beforeunload',()=>{
   if(_fbSyncPending&&_docRef&&_fbReady){_fbSync();}
 });
