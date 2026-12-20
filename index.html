@@ -412,6 +412,8 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 .vtbl tr.vg2 td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.55);}
 .vtbl tr.vg3 td{background:hsla(var(--hk,0),35%,50%,.05);font-weight:500;cursor:pointer;font-size:11px;}
 .vtbl tr.vg3 td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.35);}
+.vtbl tr.vg4 td,.vtbl tr.vg5 td{background:hsla(var(--hk,0),30%,50%,.03);font-weight:500;cursor:pointer;font-size:11px;}
+.vtbl tr.vg4 td:first-child,.vtbl tr.vg5 td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.25);}
 .vtbl tr.vl td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.25);}
 .vtbl td.vn{text-align:left;color:var(--text3);font-weight:600;}
 .vtbl td.vn.hot{color:var(--red);}
@@ -449,7 +451,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v305</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v307</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -8130,12 +8132,34 @@ function renderVistasMes(){
 const _estSinAc=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Lista de estadios que corresponde al cultivo de un lote (por la primera palabra; si no, por el tipo de cultivo)
 // Un cultivo real que no tiene estadios propios (alfalfa, pasturas…) arranca con una copia del genérico para completar.
+// Estadios sugeridos de ALFALFA (propuesta para ajustar vos: los meses de cada punto dependen del grupo de reposo y de la zona)
+// [código, descripción, [puntos], flags, [meses de cada punto]]  ·  mes 13 = una sola vez
+const ALFALFA_SEED=[
+ ['Implantación','Pre-siembra y siembra (otoño o primavera)',['Lote limpio de malezas; análisis de suelo (pH, P, S)','Semilla inoculada y curada; densidad y profundidad de siembra (1–2 cm)','⛔ Residuales de herbicidas del cultivo anterior que afecten a la alfalfa'],'',[[2,3,4,8,9],[2,3,4,9,10],[]]],
+ ['Plántula','Hasta 4–6 hojas',['Plantas/m² logradas y uniformidad de emergencia','Malezas: control temprano (la alfalfa chica compite mal)','Pulgones, isocas cortadoras, babosas y trips','Damping off (podredumbre de plántulas)'],'',[[],[],[],[]]],
+ ['Vegetativo','Rebrote y crecimiento (invierno a fines de primavera)',['Grupo de reposo del cultivar: define cuánto crece en invierno y cuándo rebrota','Rama negra y malezas de invierno: controlar con la alfalfa chica','Pulgones (verde, azul, manchado) y trips','Ramularia y enfermedades foliares: empezar a monitorear','Malezas de primavera-verano: control','⛔ No usar herbicidas hormonales (2,4-D, dicamba) sobre alfalfa'],'h',[[6,7,8],[6,7,8],[7,8,9,10],[8,9,10,11,12],[11,12],[]]],
+ ['Botón floral','Previo a la floración',['Definir fecha de corte (10% de floración o rebrote basal)','Isocas defoliadoras, chinches y tucuras: monitoreo y umbral antes del corte','Enfermedades foliares (ramularia, viruela, roya)'],'h',[[],[10,11,12,1,2],[10,11,12,1,2]]],
+ ['Floración','10% a plena floración',['🐝 Floración: cuidar abejas (productos y horario de aplicación)','Calidad vs. cantidad: corte según el destino (heno, rollo, pastoreo o semilla)'],'b',[[],[]]],
+ ['Corte y rebrote','Post-corte',['Altura de corte y intervalo entre cortes (28–35 días en verano)','Rebrote parejo; malezas después del corte','Pulgones e isocas del rebrote','Corona y vigor de la pastura (descartar o renovar si hay pérdida de plantas)'],'',[[],[],[],[3,4,5]]],
+ ['Reposo','Invierno (grupos con latencia)',['Pasturas con latencia: sin rebrote; no pastorear en forma intensiva','Plantas/m² remanentes y presencia de malezas invernales'],'',[[6,7],[6,7,8]]]
+];
+function _estSeedPara(nombre){
+  const o=_estSeed();
+  if(o[nombre])return o[nombre];
+  if(_estSinAc(nombre)==='alfalfa')return ALFALFA_SEED.map(e=>{const x={id:uid(),k:e[0],d:e[1],items:e[2].slice(),h:/h/.test(e[3]||''),b:/b/.test(e[3]||''),ms:(e[4]||[]).map(a=>a.slice())};_estMsAlinear(x);return x;});
+  return JSON.parse(JSON.stringify(o.Otro||[])).map(e=>({...e,id:uid()}));
+}
+function estDuplicar(i){
+  const L=estadiosCfg().cult[_estCult],e=L[i];if(!e)return;
+  const c=JSON.parse(JSON.stringify(e));c.id=uid();c.k=(e.k||'Estadio')+' (copia)';
+  L.splice(i+1,0,c);_estSave();renderEstadios();
+}
 function _estCrearKey(cult){
   const w=baseCultivo(cult).trim().split(/\s+/)[0];if(!w)return null;
   const d=estadiosCfg();
   if(Object.keys(d.cult).some(k=>_estSinAc(k)===_estSinAc(w)))return null;
   const nombre=w.charAt(0).toUpperCase()+w.slice(1);
-  d.cult[nombre]=JSON.parse(JSON.stringify(d.cult.Otro||_estSeed().Otro||[])).map(e=>({...e,id:uid()}));
+  d.cult[nombre]=_estSeedPara(nombre);
   d.cult[nombre].forEach(_estMsAlinear);
   return nombre;
 }
@@ -8188,7 +8212,7 @@ function renderEstadios(){
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
       <input class="fi" style="width:110px;font-weight:700" value="${esc(e.k)}" onchange="estEdit(${i},'k',this.value)" title="Código del estadio (el que ves en los botones)">
       <input class="fi" style="flex:1;min-width:160px" value="${esc(e.d)}" placeholder="Descripción" onchange="estEdit(${i},'d',this.value)">
-      <button class="btn bs bxs" onclick="estMover(${i},-1)" title="Subir">▲</button><button class="btn bs bxs" onclick="estMover(${i},1)" title="Bajar">▼</button><button class="btn bs bxs" onclick="estBorrar(${i})" title="Quitar" style="color:var(--red)">✕</button>
+      <button class="btn bs bxs" onclick="estDuplicar(${i})" title="Duplicar este estadio (para mirar cosas distintas en otros meses)">⧉</button><button class="btn bs bxs" onclick="estMover(${i},-1)" title="Subir">▲</button><button class="btn bs bxs" onclick="estMover(${i},1)" title="Bajar">▼</button><button class="btn bs bxs" onclick="estBorrar(${i})" title="Quitar" style="color:var(--red)">✕</button>
     </div>
     ${(e.items||[]).map((t,j)=>{const ms=(e.ms||[])[j]||[];const k=i+'-'+j;return `<div style="margin-bottom:5px"><div style="display:flex;gap:6px;align-items:center"><input class="fi" style="flex:1;font-size:13px" value="${esc(t)}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estItemEdit(${i},${j},this.value)"><button class="btn ${ms.length?'bp':'bs'} bxs" style="white-space:nowrap" onclick="estMesAbrir('${k}')" title="Meses en que aparece en Para revisar">📅${ms.length?' '+_estMesTxt(ms):''}</button><button class="btn bs bxs" style="color:var(--red)" onclick="estItemBorrar(${i},${j})" title="Quitar este punto">✕</button></div>${_estAbierto===k?`<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px 2px">${_MES_N.map((n,m)=>m?`<button type="button" onclick="estItemMes(${i},${j},${m})" style="padding:6px 9px;border-radius:14px;border:1px solid ${ms.includes(m)?'var(--accent)':'var(--border)'};background:${ms.includes(m)?'var(--accent)':'var(--card)'};color:${ms.includes(m)?'#fff':'var(--text)'};font-size:12px;cursor:pointer">${n}</button>`:'').join('')}<button type="button" onclick="estItemMes(${i},${j},13)" title="Se marca una vez y no vuelve a aparecer en toda la campaña, aunque esté en varios meses" style="padding:6px 9px;border-radius:14px;border:1px solid ${ms.includes(13)?'var(--green)':'var(--border)'};background:${ms.includes(13)?'var(--green)':'var(--card)'};color:${ms.includes(13)?'#fff':'var(--text)'};font-size:12px;cursor:pointer">☝️ Una sola vez por campaña</button></div>`:''}</div>`;}).join('')}
     <input class="fi" style="width:100%;font-size:13px;border-style:dashed" placeholder="+ Escribir un punto nuevo (Enter para agregarlo)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="estItemNuevo(${i},this.value)">
@@ -8210,7 +8234,7 @@ function estEdit(i,campo,val){
 function estMover(i,d){const L=estadiosCfg().cult[_estCult],j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];_estSave();renderEstadios();}
 function estBorrar(i){confirmarAccion('¿Quitar este estadio de '+_estCult+'?',()=>{estadiosCfg().cult[_estCult].splice(i,1);_estSave();renderEstadios();},'Quitar');}
 function estAgregar(){estadiosCfg().cult[_estCult].push({id:uid(),k:'Nuevo',d:'',items:[],h:false,b:false});_estSave();renderEstadios();}
-function estRestaurar(){confirmarAccion('Se pierden tus cambios en '+_estCult+' y vuelven los estadios originales. ¿Seguir?',()=>{const o=_estSeed();estadiosCfg().cult[_estCult]=o[_estCult]||[];_estSave();renderEstadios();},'Volver a los originales');}
+function estRestaurar(){confirmarAccion('Se pierden tus cambios en '+_estCult+' y vuelven los estadios originales. ¿Seguir?',()=>{estadiosCfg().cult[_estCult]=_estSeedPara(_estCult);_estSave();renderEstadios();},'Volver a los originales');}
 function _rapCat(){const l=_findLote(x=>x.id===_rapLote);return l?_cultCat(rapCultivo(l)):null;}
 function _rapEstructPintar(){
   const box=document.getElementById('rap-estruct');if(!box)return;
@@ -17030,7 +17054,7 @@ const VISTAS_TABS=[
   {id:'vistas-cultivo',t:'🌾 Por cultivo'}
 ];
 // Estado compartido entre las vistas (los filtros se mantienen al pasar de una a otra)
-const _vv={grp:['cli','campo',''],abre2:new Set(),modoCol:'off',selIt:new Set(),sortV:{venc:{col:'',dir:1},estado:{col:'',dir:1},tipo:{col:'',dir:1}},estadoV:'pend',estadoT:'pend',estRows:'todos',tipoVis:{},neg:{cli:false,campo:false,cult:false,tipo:false,resp:false},_visIds:[],soloSin:false,cols:new Set(['venc','sem','prox','d30']),horizonte:'30',agr:'cli',soloPend:false,q:'',camp:'',colap:new Set(),exp:new Set(),sel:new Set(),estado:'pend',agrEst:'semana',realDias:'30',_grupos:{}};
+const _vv={grp:['cli','campo','','',''],abre2:new Set(),modoCol:'off',selIt:new Set(),sortV:{venc:{col:'',dir:1},estado:{col:'',dir:1},tipo:{col:'',dir:1}},estadoV:'pend',estadoT:'pend',estRows:'todos',tipoVis:{},neg:{cli:false,campo:false,cult:false,tipo:false,resp:false},_visIds:[],soloSin:false,cols:new Set(['venc','sem','prox','d30']),horizonte:'30',agr:'cli',soloPend:false,q:'',camp:'',colap:new Set(),exp:new Set(),sel:new Set(),estado:'pend',agrEst:'semana',realDias:'30',_grupos:{}};
 function vistasNavInject(id){
   const pg=document.getElementById('page-'+id);if(!pg)return;
   let nav=pg.querySelector(':scope>.vnav');
@@ -17153,11 +17177,11 @@ function vLotePasa(l,ctx){
   return true;
 }
 function vGrpSel(fn){
-  const O=[['','— ninguno —'],['cli','Cliente'],['campo','Campo'],['cultivo','Cultivo'],['resp','Responsable'],['urg','Urgencia (vencidas / con tareas / sin tareas)']];
+  const O=[['','— ninguno —'],['cli','Cliente'],['campo','Campo'],['cultivo','Cultivo'],['sit','Situación (en pie / por sembrar / barbecho)'],['prox','Cultivo de la campaña que viene'],['resp','Responsable'],['urg','Urgencia (vencidas / con tareas / sin tareas)']];
   const g=_vv.grp||['cli','campo',''];
-  return '<span class="muted" style="font-size:11px">Agrupar por:</span>'+[0,1,2].map(i=>`<select class="fi" style="width:${i?125:135}px" title="Grupo ${i+1}: elegí con qué criterio agrupar" onchange="vGrpSet(${i},this.value,'${fn}')">${O.map(o=>`<option value="${o[0]}"${(g[i]||'')===o[0]?' selected':''}>${i+1}º ${o[0]===''?'ninguno':o[1]}</option>`).join('')}</select>`).join('');
+  return '<span class="muted" style="font-size:11px">Agrupar por:</span>'+[0,1,2,3,4].map(i=>`<select class="fi" style="width:${i?118:128}px" title="Grupo ${i+1}: elegí con qué criterio agrupar" onchange="vGrpSet(${i},this.value,'${fn}')">${O.map(o=>`<option value="${o[0]}"${(g[i]||'')===o[0]?' selected':''}>${i+1}º ${o[0]===''?'ninguno':o[1]}</option>`).join('')}</select>`).join('');
 }
-function vGrpSet(i,v,fn){if(!_vv.grp)_vv.grp=['cli','campo',''];_vv.grp[i]=v;_vv.abre2.clear();if(typeof window[fn]==='function')window[fn]();}
+function vGrpSet(i,v,fn){if(!_vv.grp)_vv.grp=['cli','campo','','',''];_vv.grp[i]=v;_vv.abre2.clear();if(typeof window[fn]==='function')window[fn]();}
 function vBarra(pg,extraHtml){
   const el=document.getElementById(pg+'-bar');if(!el)return;
   const camps=(DB.campanas||[]);
@@ -17363,6 +17387,53 @@ function vmCmpKey(a,b,sc){
   if(kb===null)return -1;
   return sc.dir*ka.localeCompare(kb);
 }
+// ══ SITUACIÓN DEL LOTE (campo calculado, no editable): qué hay hoy en el lote y qué viene la campaña siguiente ══
+function _sitSigCamp(camp){
+  const m=/^(\d{4})\/(\d{2,4})$/.exec(camp||'');if(!m)return '';
+  const y=parseInt(m[1],10)+1;
+  return (DB.campanas||[]).find(c=>aniosDeCampana(c)[0]===y)||(y+'/'+(m[2].length===4?String(y+1):String((y+1)%100).padStart(2,'0')));
+}
+function _sitCorta(c){const a=aniosDeCampana(c);return a&&a[0]?String(a[0]%100).padStart(2,'0')+'/'+String(a[1]%100).padStart(2,'0'):(c||'');}
+function _sitMapa(id,camp,tipo){ // siembras o cosechas del lote (y de sus partes) repartidas por cultivo
+  const ids=[id].concat(String(id).indexOf('#')>0?[]:partesDeLote(id,camp).map(x=>x.id)),out={};
+  ids.forEach(i=>{const m=_scAsignar(i,camp,tipo,null).mapa;Object.keys(m).forEach(k=>{out[k]=(out[k]||[]).concat(m[k]);});});
+  return out;
+}
+function sitLote(l,camp){
+  const id=l.id,raw1=getCultivoDeLote(id,camp),roles=cultivosRolDeLote(id,camp);
+  const SIE=_sitMapa(id,camp,'Siembra'),COS=_sitMapa(id,camp,'Cosecha');
+  const real=a=>!!(a&&a.fechaRealizacion);
+  const sembrado=k=>(SIE[k]||[]).some(real),cosechado=k=>(COS[k]||[]).some(real);
+  const barb1=!!raw1&&esBarbecho(raw1);
+  const rs=roles.filter(r=>r.rol!=='cob'&&!(r.rol==='1'&&barb1)),cob=roles.find(r=>r.rol==='cob');
+  const st=r=>{
+    const forr=getDestinoLote(id,camp,r.rol)==='forraje',per=_cultCat(r.cultivo)===null;
+    if(cosechado(r.rol)&&!forr)return'cosechado';
+    if(sembrado(r.rol)||per)return'pie';
+    return'por';
+  };
+  const lab=r=>r.cultivo+(r.rol==='2'?' 2ª':'');
+  let cat,txt;
+  const pie=rs.find(r=>st(r)==='pie');
+  const por=rs.find(r=>st(r)==='por');
+  const hubo=rs.some(r=>st(r)==='cosechado');
+  if(pie){cat='pie';txt=lab(pie);}
+  else if(por){cat='por';txt=(hubo?'Cosechado · ':'')+lab(por)+' por sembrar';}
+  else if(cob&&sembrado('cob')){cat='pie';txt='Cobertura '+cob.cultivo;}
+  else if(hubo){cat='barb';txt='Cosechado · sin cultivo (barbecho)';}
+  else if(barb1){cat='barb';txt='Barbecho'+(roles.find(r=>r.rol==='1')?' p/ '+roles.find(r=>r.rol==='1').cultivo:'');}
+  else if(cob){cat='por';txt='Cobertura '+cob.cultivo+' por sembrar';}
+  else if((DB.loteSinCultivo||{})[id+'||'+camp]){cat='barb';txt='Sin cultivo (a propósito)';}
+  else{cat='sin';txt='Sin cultivo asignado';}
+  const sig=_sitSigCamp(camp),rawS=sig?getCultivoDeLote(id,sig):'';
+  const rsS=sig?cultivosRolDeLote(id,sig).filter(r=>r.rol!=='cob'):[];
+  const prox=rsS.length?((rawS&&esBarbecho(rawS)?'Barbecho p/ ':'')+rsS.map(r=>r.cultivo+(r.rol==='2'?' 2ª':'')).join(' + ')):'sin definir';
+  return{cat,txt,prox,sigC:_sitCorta(sig)};
+}
+const SIT_ICO={pie:'🌱',por:'⏳',barb:'🟫',sin:'❔'};
+const SIT_LBL={pie:'🌱 En pie',por:'⏳ Por sembrar',barb:'🟫 Barbecho / sin cultivo',sin:'❔ Sin cultivo asignado'};
+const SIT_COL={pie:'var(--green,#2e7d32)',por:'var(--amber,#b26a00)',barb:'var(--text2,#6b5b3e)',sin:'var(--red,#c62828)'};
+function sitHtml(x){return `<span style="color:${SIT_COL[x.cat]};font-weight:600">${SIT_ICO[x.cat]} ${hEsc(x.txt)}</span> <span class="muted">➜ ${hEsc(x.sigC)}: ${hEsc(x.prox)}</span>`;}
 function vmTabla(cfg){
   const out=document.getElementById(cfg.outId);if(!out)return;
   const ctx=cfg.ctx,R=cfg.R,vis=cfg.cols,items=cfg.items,bk=cfg.bk;
@@ -17386,7 +17457,7 @@ function vmTabla(cfg){
     return true;
   });
   const sc=cfg.sort&&cfg.sort.col?cfg.sort:null;
-  const lv=[];(_vv.grp||['cli','campo','']).forEach(x=>{if(x&&!lv.includes(x)&&lv.length<3)lv.push(x);});
+  const lv=[];(_vv.grp||['cli','campo','','','']).forEach(x=>{if(x&&!lv.includes(x)&&lv.length<5)lv.push(x);});
   if(lv.includes('resp')){
     // un mismo lote puede aparecer bajo varios responsables, cada vez solo con lo suyo
     const nf=[];
@@ -17396,8 +17467,10 @@ function vmTabla(cfg){
   const _rl=f=>f.resp==='Sin responsable'?'❔ Sin responsable':'👤 '+f.resp;
   const urgDe=f=>f.items.some(x=>x.b==='venc')?'🔴 Con vencidas':f.items.some(x=>x.b!=='real'&&vis.some(c=>c.k===x.b))?'🟡 Con tareas en estas columnas':'⚪ Sin tareas en estas columnas';
   const URG_R={'🔴 Con vencidas':0,'🟡 Con tareas en estas columnas':1};
-  const KV=(c,i,f)=>c==='cli'?f.kName:c==='campo'?(lv.slice(0,i).includes('cli')?f.cName:f.kName+' — '+f.cName):c==='cultivo'?f.cult:c==='resp'?_rl(f):c==='urg'?urgDe(f):'';
-  const rank=(c,f)=>c==='resp'?(f.resp==='Sin responsable'?1:0):c==='urg'?(URG_R[urgDe(f)]===undefined?2:URG_R[urgDe(f)]):0;
+  const _SC={};const sitDe=f=>_SC[f.l.id]||(_SC[f.l.id]=sitLote(f.l,vCampSel()));
+  const SIT_R={pie:0,por:1,barb:2,sin:3};
+  const KV=(c,i,f)=>c==='cli'?f.kName:c==='campo'?(lv.slice(0,i).includes('cli')?f.cName:f.kName+' — '+f.cName):c==='cultivo'?f.cult:c==='resp'?_rl(f):c==='urg'?urgDe(f):c==='sit'?SIT_LBL[sitDe(f).cat]:c==='prox'?('➜ '+sitDe(f).sigC+': '+sitDe(f).prox):'';
+  const rank=(c,f)=>c==='resp'?(f.resp==='Sin responsable'?1:0):c==='urg'?(URG_R[urgDe(f)]===undefined?2:URG_R[urgDe(f)]):c==='sit'?SIT_R[sitDe(f).cat]:0;
   const path=(f,i)=>lv.slice(0,i+1).map((c,j)=>KV(c,j,f));
   filas.sort((x,y)=>{for(let i=0;i<lv.length;i++){const d=rank(lv[i],x)-rank(lv[i],y)||naturalCmp(KV(lv[i],i,x),KV(lv[i],i,y));if(d)return d;}return vmCmpKey(x,y,sc)||naturalCmp(x.l.nombre,y.l.nombre);});
   if(cfg.visIds)_vv._visIds=filas.map(f=>f.l.id);
@@ -17451,8 +17524,8 @@ function vmTabla(cfg){
     }
     if(oculto)return;
     const pad=lv.length?18*lv.length:0;
-    const sub=[(!lv.includes('cli')?f.kName:''),(!lv.includes('campo')?f.cName:'')].filter(Boolean).join(' — ')+(!lv.includes('cultivo')?((!lv.includes('cli')||!lv.includes('campo'))?' · ':'')+(f.cult==='Sin cultivo cargado'?'sin cultivo':f.cult):'');
-    h+=`<tr class="vl" style="--hk:${HK}"><td><input type="checkbox" ${_vv.sel.has(f.l.id)?'checked':''} onchange="vvSelLote('${f.l.id}',this.checked)"></td><td style="padding-left:${pad+8}px"><a href="#" onclick="event.preventDefault();navTo('lote',{loteId:'${f.l.id}',cliId:'${f.l.clienteId}',campoId:'${f.l.campoId}'})" style="color:inherit;font-weight:600;text-decoration:underline;text-decoration-style:dotted">${hEsc(f.l.nombre)}</a>${f.l.ha?` <span class="muted">${f.l.ha} ha</span>`:''} <button class="btn bs bxs" title="Agregar una actividad en este lote" onclick="vvNuevaEn('${f.l.id}')">➕</button><small class="muted" style="display:block">${hEsc(sub)}</small></td>${vis.map(c=>cell(f,c)).join('')}</tr>`;
+    const sub=[(!lv.includes('cli')?f.kName:''),(!lv.includes('campo')?f.cName:'')].filter(Boolean).join(' — ');
+    h+=`<tr class="vl" style="--hk:${HK}"><td><input type="checkbox" ${_vv.sel.has(f.l.id)?'checked':''} onchange="vvSelLote('${f.l.id}',this.checked)"></td><td style="padding-left:${pad+8}px"><a href="#" onclick="event.preventDefault();navTo('lote',{loteId:'${f.l.id}',cliId:'${f.l.clienteId}',campoId:'${f.l.campoId}'})" style="color:inherit;font-weight:600;text-decoration:underline;text-decoration-style:dotted">${hEsc(f.l.nombre)}</a>${f.l.ha?` <span style="font-weight:600;color:var(--text2)">· ${f.l.ha} ha</span>`:''} <button class="btn bs bxs" title="Agregar una actividad en este lote" onclick="vvNuevaEn('${f.l.id}')">➕</button>${sub?`<small class="muted" style="display:block">${hEsc(sub)}</small>`:''}<small style="display:block" title="Situación hoy y cultivo de la campaña que viene (se calcula solo con lo que cargaste)">${sitHtml(sitDe(f))}</small></td>${vis.map(c=>cell(f,c)).join('')}</tr>`;
   });
   if(!filas.length)h+=`<tr><td colspan="${vis.length+2}" class="muted" style="padding:20px;text-align:center">No hay lotes con esos filtros.</td></tr>`;
   if(cfg.showGen&&gen.length&&!_mselGet('vv-cli').size&&!_mselGet('vv-campo').size&&!_mselGet('vv-cult').size){
