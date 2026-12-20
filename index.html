@@ -410,6 +410,8 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 .vtbl tr.vg1 td:first-child{border-left:6px solid hsl(var(--hk,0),50%,42%);}
 .vtbl tr.vg2 td{background:hsla(var(--hk,0),40%,50%,.09);font-weight:500;cursor:pointer;font-size:11.5px;}
 .vtbl tr.vg2 td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.55);}
+.vtbl tr.vg3 td{background:hsla(var(--hk,0),35%,50%,.05);font-weight:500;cursor:pointer;font-size:11px;}
+.vtbl tr.vg3 td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.35);}
 .vtbl tr.vl td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.25);}
 .vtbl td.vn{text-align:left;color:var(--text3);font-weight:600;}
 .vtbl td.vn.hot{color:var(--red);}
@@ -447,12 +449,12 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v303</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v305</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
     <button class="nb" onclick="navTo('pendientes')"><span>📝</span> Pendientes de campo</button>
-    <button class="nb active" onclick="navTo('vistas-sem')"><span>👁</span> Vistas</button>
+    <button class="nb active" onclick="navTo('vistas-venc')"><span>👁</span> Vistas</button>
     <button class="nb" onclick="navTo('actividades')"><span>🗓️</span> Actividades</button>
     <button class="nb" onclick="navTo('relevamientos')"><span>🔍</span> Relevamientos</button>
     <button class="nb" onclick="navTo('papelera')"><span>🗑️</span> Papelera</button>
@@ -1310,10 +1312,6 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
     </div>
 
     <!-- VISTAS -->
-    <div class="page" id="page-vistas-sem">
-      <div class="vbar filters ph" id="vsem-bar"></div>
-      <div id="vsem-out" style="overflow:auto"></div>
-    </div>
     <div class="page" id="page-vistas-venc">
       <div class="vbar filters ph" id="vvenc-bar"></div>
       <div id="vvenc-bulk" class="vbulk ph"></div>
@@ -5921,7 +5919,6 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 
 // ══ NAV ══
 const PM={
-  'vistas-sem':{t:'Vistas · Actividades semanales',s:'Lo que viene esta semana y la próxima, agrupado como prefieras'},
   'vistas-venc':{t:'Vistas · Por vencimiento',s:'Cada lote en una fila — qué venció, qué vence esta semana, la próxima y en los próximos 30 días'},
   'vistas-estado':{t:'Vistas · Por estado',s:'Pendientes y realizadas, agrupadas como prefieras'},
   'vistas-tipo':{t:'Vistas · Por tipo de actividad',s:'Un lote por fila y un tipo de actividad por columna — elegí qué tipos ver'},
@@ -5980,7 +5977,7 @@ function navTo(id,params={}){
   const _cont=document.querySelector('.content');if(_cont)_cont.scrollTop=0;
   document.querySelectorAll('.nb').forEach(b=>{if((b.getAttribute('onclick')||'').includes("'"+id+"'"))b.classList.add('active');});
   if(typeof VISTAS_IDS!=='undefined'&&VISTAS_IDS.includes(id)){
-    document.querySelectorAll('.nb').forEach(b=>{if((b.getAttribute('onclick')||'').includes("'vistas-sem'"))b.classList.add('active');});
+    document.querySelectorAll('.nb').forEach(b=>{if((b.getAttribute('onclick')||'').includes("'vistas-venc'"))b.classList.add('active');});
     vistasNavInject(id);
   }
   document.getElementById('tb-title').textContent=PM[id].t;
@@ -6018,7 +6015,6 @@ function navTo(id,params={}){
   if(id==='tareas-recurrentes')renderTareasRecurrentes();
   if(id==='tarea-instancias') abrirTareaInstancias(params.tareaId);
   if(id==='hitos')           renderHitos();
-  if(id==='vistas-sem')      renderVistasSem();
   if(id==='vistas-venc')     renderVistasVenc();
   if(id==='vistas-estado')   renderVistasEstado();
   if(id==='vistas-tipo')     renderVistasTipo();
@@ -8133,10 +8129,41 @@ function renderVistasMes(){
 }
 const _estSinAc=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Lista de estadios que corresponde al cultivo de un lote (por la primera palabra; si no, por el tipo de cultivo)
+// Un cultivo real que no tiene estadios propios (alfalfa, pasturas…) arranca con una copia del genérico para completar.
+function _estCrearKey(cult){
+  const w=baseCultivo(cult).trim().split(/\s+/)[0];if(!w)return null;
+  const d=estadiosCfg();
+  if(Object.keys(d.cult).some(k=>_estSinAc(k)===_estSinAc(w)))return null;
+  const nombre=w.charAt(0).toUpperCase()+w.slice(1);
+  d.cult[nombre]=JSON.parse(JSON.stringify(d.cult.Otro||_estSeed().Otro||[])).map(e=>({...e,id:uid()}));
+  d.cult[nombre].forEach(_estMsAlinear);
+  return nombre;
+}
+function estAsegurarCultivos(){
+  let cambio=false;
+  (DB.cultivos||[]).forEach(c=>{if(esBarbecho(c))return;const cat=_cultCat(c);if(cat&&cat!=='otro')return;if(_estCrearKey(c))cambio=true;});
+  if(cambio)_estSave();
+  return cambio;
+}
+// Si un cultivo cambia de nombre y era el único que usaba esos estadios, los estadios lo acompañan
+function estRenombrarCultivo(viejo,nuevo){
+  const d=estadiosCfg(),w=x=>_estSinAc(baseCultivo(x).trim().split(/\s+/)[0]);
+  if(w(viejo)===w(nuevo))return;
+  const kv=Object.keys(d.cult).find(k=>_estSinAc(k)===w(viejo));
+  if(!kv||['Trigo','Cebada','Maíz','Girasol','Soja','Vicia','Otro'].includes(kv))return;
+  if(Object.keys(d.cult).some(k=>_estSinAc(k)===w(nuevo)))return;
+  if((DB.cultivos||[]).some(x=>x!==nuevo&&x!==viejo&&!esBarbecho(x)&&w(x)===w(viejo)))return;
+  const cat=_cultCat(nuevo);if(cat&&cat!=='otro')return;
+  const n0=baseCultivo(nuevo).trim().split(/\s+/)[0];const nom=n0.charAt(0).toUpperCase()+n0.slice(1);
+  d.cult[nom]=d.cult[kv];delete d.cult[kv];if(_estCult===kv)_estCult=nom;
+}
+function estIrACultivo(i){const c=DB.cultivos[i];if(!c)return;estAsegurarCultivos();_estCult=estadiosDeCultivo(c).key;navTo('estadios');}
+function estAgregarCultivo(){navTo('cultivos');setTimeout(()=>openModalCultivo(),60);}
 function estadiosDeCultivo(cult){
   const c=estadiosCfg().cult,w=_estSinAc((cult||'').trim().split(/\s+/)[0]);
   let key=Object.keys(c).find(k=>_estSinAc(k)===w);
-  if(!key){const cat=_cultCat(cult);key=({fina:'Trigo',girasol:'Girasol',maiz:'Maíz',soja:'Soja'})[cat]||'Otro';}
+  if(!key){const cat=_cultCat(cult);key=({fina:'Trigo',girasol:'Girasol',maiz:'Maíz',soja:'Soja'})[cat]||'Otro';
+    if(key==='Otro'&&cult&&(DB.cultivos||[]).includes(cult)&&!esBarbecho(cult)){const nk=_estCrearKey(cult);if(nk){_estSave();key=nk;}}}
   return {key,list:c[key]||[]};
 }
 const _esAlertaEst=t=>/^(⛔|🐝)/.test(t||'');
@@ -8145,9 +8172,16 @@ const _esAlertaEst=t=>/^(⛔|🐝)/.test(t||'');
 let _estCult='Trigo';let _estAbierto='';
 function _estMesTxt(ms){ms=ms||[];const u=ms.includes(13);ms=ms.filter(m=>m<13);if(!ms.length)return u?'☝️ 1 vez':'';return (u?'☝️ ':'')+(ms.length<=3?ms.map(m=>_MES_N[m]).join('·'):ms.length+' meses');}
 function renderEstadios(){
-  const c=estadiosCfg().cult;const keys=Object.keys(c);
-  if(!c[_estCult])_estCult=keys[0];
-  document.getElementById('est-tabs').innerHTML=keys.map(k=>`<button class="btn ${k===_estCult?'bp':'bs'} bsm" style="margin:0 6px 6px 0" onclick="estCambiarCult('${hEsc(k)}')">${hEsc(k)}</button>`).join('');
+  estAsegurarCultivos();
+  const c=estadiosCfg().cult;
+  const usoPor={};(DB.cultivos||[]).filter(x=>!esBarbecho(x)).forEach(x=>{const k=estadiosDeCultivo(x).key;(usoPor[k]=usoPor[k]||[]).push(x);});
+  const usados=Object.keys(c).filter(k=>usoPor[k]),huerf=Object.keys(c).filter(k=>!usoPor[k]&&k!=='Otro');
+  const keys=usados.concat(huerf);
+  if(!keys.includes(_estCult))_estCult=keys[0];
+  const tab=(k,h)=>`<button class="btn ${k===_estCult?'bp':'bs'} bsm" style="margin:0 6px 6px 0${h?';border-style:dashed':''}" onclick="estCambiarCult('${hEsc(k)}')" title="${h?'No hay ningún cultivo con este nombre en la solapa Cultivos':hEsc((usoPor[k]||[]).join(', '))}">${h?'⚠ ':''}${hEsc((usoPor[k]||[]).length===1?usoPor[k][0]:k)}</button>`;
+  document.getElementById('est-tabs').innerHTML=usados.map(k=>tab(k,false)).join('')+huerf.map(k=>tab(k,true)).join('')
+    +`<button class="btn bs bsm" style="margin:0 6px 6px 0;border-style:dashed" onclick="estAgregarCultivo()" title="Los cultivos se agregan en la solapa Cultivos; después vuelven acá a completar sus estadios">➕ Agregar cultivo</button>`
+    +`<div class="muted" style="font-size:11px;margin-top:2px">${(usoPor[_estCult]||[]).length?'Estos estadios los usan tus cultivos: <strong>'+(usoPor[_estCult]||[]).map(hEsc).join(', ')+'</strong>. ':'<strong>⚠ No hay ningún cultivo con este nombre en Cultivos</strong>: agregalo allá para que se use. '}Los cultivos se manejan en la solapa <a href="#" onclick="event.preventDefault();navTo('cultivos')">Cultivos</a>.</div>`;
   const L=c[_estCult];
   const esc=t=>hEsc(t||'');
   document.getElementById('est-body').innerHTML='<div class="muted" style="font-size:12px;margin-bottom:8px">Cada renglón es <strong>un punto</strong> (una frase entera, no se parte). Los que empiezan con ⛔ o 🐝 salen como alerta al cargar una aplicación. Con el botón <strong>📅</strong> de cada punto elegís en qué meses te lo recuerda <strong>Para revisar</strong> (podés marcar varios).</div>'+L.map((e,i)=>`<div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--card)">
@@ -15683,6 +15717,7 @@ function saveCultivo(){
     if(viejo&&viejo!==nombre){
       if(DB.cultivos.some((c,i)=>i!==_editCultId&&_normDup(c)===_normDup(nombre))){alert('Ya existe ese cultivo');return;}
       cultReemplazarEnTodo(viejo,nombre); // los lotes que lo tenían pasan al nombre nuevo
+      try{estRenombrarCultivo(viejo,nombre);}catch(e){}
     }
     DB.cultivos[_editCultId]=nombre;
   } else {
@@ -15690,6 +15725,7 @@ function saveCultivo(){
     DB.cultivos.push(nombre);
   }
   _editCultMode=false;_editCultId=null;
+  try{estAsegurarCultivos();}catch(e){}
   save();closeModal('modal-cultivo');renderCultivos();
   // Refrescar select de cultivo en modal-relev
   const sel=document.getElementById('r-cultivo-base');
@@ -15761,6 +15797,7 @@ function renderCultivos(){
       <td class="mono">${i+1}</td>
       <td><a href="#" onclick="event.preventDefault();navTo('cultivo-detail',{cultivo:'${c}'})" style="color:var(--accent);font-weight:600" title="Ver lotes con este cultivo">${c}</a></td>
       <td class="rf ph">
+        <button class="btn bs bxs" onclick="estIrACultivo(${i})" title="Ver y completar los estadios y alertas de este cultivo">🌱 Estadios y alertas</button>
         <button class="btn bs bxs" onclick="openModalCultivo(${i})">✏️</button>
         <button class="btn bs bxs" onclick="cultUnifAbrir(${i})" title="Unir este cultivo con otro: los lotes y registros pasan al que elijas">🔀</button>
         <button class="btn bd bxs" onclick="deleteCultivo(${i})">✕</button>
@@ -16982,9 +17019,8 @@ function crc32(buf){
 // VISTAS — solapa única que reemplaza Tablero / Calendario / Planificación como entrada.
 // No guarda nada propio: todo se calcula en el momento a partir de relevamientos y actividades.
 // ══════════════════════════════════════════════
-const VISTAS_IDS=['vistas-sem','vistas-mes','vistas-venc','vistas-estado','vistas-tipo','calendario','planificacion','vistas-cultivo'];
+const VISTAS_IDS=['vistas-mes','vistas-venc','vistas-estado','vistas-tipo','calendario','planificacion','vistas-cultivo'];
 const VISTAS_TABS=[
-  {id:'vistas-sem',t:'📅 Actividades semanales'},
   {id:'vistas-mes',t:'🎯 Este mes'},
   {id:'vistas-venc',t:'⏰ Por vencimiento'},
   {id:'vistas-estado',t:'✅ Por estado'},
@@ -16994,7 +17030,7 @@ const VISTAS_TABS=[
   {id:'vistas-cultivo',t:'🌾 Por cultivo'}
 ];
 // Estado compartido entre las vistas (los filtros se mantienen al pasar de una a otra)
-const _vv={selIt:new Set(),sortV:{venc:{col:'',dir:1},estado:{col:'',dir:1},tipo:{col:'',dir:1}},estadoV:'pend',estadoT:'pend',estRows:'todos',tipoVis:{},neg:{cli:false,campo:false,cult:false,tipo:false,resp:false},_visIds:[],soloSin:false,cols:new Set(['venc','sem','prox','d30']),horizonte:'30',agr:'cli',soloPend:false,q:'',camp:'',colap:new Set(),exp:new Set(),sel:new Set(),estado:'pend',agrEst:'semana',realDias:'30',_grupos:{}};
+const _vv={grp:['cli','campo',''],abre2:new Set(),modoCol:'off',selIt:new Set(),sortV:{venc:{col:'',dir:1},estado:{col:'',dir:1},tipo:{col:'',dir:1}},estadoV:'pend',estadoT:'pend',estRows:'todos',tipoVis:{},neg:{cli:false,campo:false,cult:false,tipo:false,resp:false},_visIds:[],soloSin:false,cols:new Set(['venc','sem','prox','d30']),horizonte:'30',agr:'cli',soloPend:false,q:'',camp:'',colap:new Set(),exp:new Set(),sel:new Set(),estado:'pend',agrEst:'semana',realDias:'30',_grupos:{}};
 function vistasNavInject(id){
   const pg=document.getElementById('page-'+id);if(!pg)return;
   let nav=pg.querySelector(':scope>.vnav');
@@ -17004,8 +17040,7 @@ function vistasNavInject(id){
 }
 function vistasRefrescarSuave(){
   const pg=document.querySelector('.page.active')?.id;
-  if(pg==='page-vistas-sem')vsemOut();
-  else if(pg==='page-vistas-venc')vvOut();
+  if(pg==='page-vistas-venc')vvOut();
   else if(pg==='page-vistas-estado')vestOut();
   else if(pg==='page-vistas-tipo')vtipoOut();
   else if(pg==='page-vistas-cultivo')vculOut();
@@ -17013,10 +17048,9 @@ function vistasRefrescarSuave(){
 function vistasRender(){vistasRefrescarSuave();}
 function vistasLimpiar(){
   ['vv-cli','vv-campo','vv-cult','vv-tipo','vv-resp'].forEach(f=>_mselGet(f).clear());
-  _vv.q='';_vv.soloPend=false;_vv.soloSin=false;_vv.neg={cli:false,campo:false,cult:false,tipo:false,resp:false};
+  _vv.q='';_vv.soloPend=false;_vv.soloSin=false;_vv.lotesVis='todos';_vv.neg={cli:false,campo:false,cult:false,tipo:false,resp:false};
   const pg=document.querySelector('.page.active')?.id;
-  if(pg==='page-vistas-sem')renderVistasSem();
-  else if(pg==='page-vistas-venc')renderVistasVenc();
+  if(pg==='page-vistas-venc')renderVistasVenc();
   else if(pg==='page-vistas-estado')renderVistasEstado();
   else if(pg==='page-vistas-tipo')renderVistasTipo();
   else if(pg==='page-vistas-cultivo')renderVistasCultivo();
@@ -17090,7 +17124,7 @@ function vQtxt(it,ctx){
 // Cada filtro puede ser "contiene" (normal) o "NO contiene" (_vv.neg[k]).
 function vOk(k,set,match){return !set.size||(_vv.neg[k]?!match:match);}
 function vNegToggle(k){_vv.neg[k]=!_vv.neg[k];const pg=document.querySelector('.page.active')?.id;
-  if(pg==='page-vistas-sem')renderVistasSem();else if(pg==='page-vistas-venc')renderVistasVenc();else if(pg==='page-vistas-estado')renderVistasEstado();else if(pg==='page-vistas-tipo')renderVistasTipo();else if(pg==='page-vistas-cultivo')renderVistasCultivo();}
+  if(pg==='page-vistas-venc')renderVistasVenc();else if(pg==='page-vistas-estado')renderVistasEstado();else if(pg==='page-vistas-tipo')renderVistasTipo();else if(pg==='page-vistas-cultivo')renderVistasCultivo();}
 function vNegBtn(k){return`<button type="button" class="vneg${_vv.neg[k]?' on':''}" onclick="vNegToggle('${k}')" title="Tocá para cambiar entre CONTIENE y NO CONTIENE">${_vv.neg[k]?'NO contiene':'contiene'}</button>`;}
 // forcePos: ignora el "no contiene" del Tipo (se usa para saber qué lotes SÍ lo tienen)
 function vFiltrar(items,ctx,forcePos){
@@ -17118,6 +17152,12 @@ function vLotePasa(l,ctx){
   if(!vOk('cult',fk,vCultivosLote(l.id).some(c=>fk.has(c))))return false;
   return true;
 }
+function vGrpSel(fn){
+  const O=[['','— ninguno —'],['cli','Cliente'],['campo','Campo'],['cultivo','Cultivo'],['resp','Responsable'],['urg','Urgencia (vencidas / con tareas / sin tareas)']];
+  const g=_vv.grp||['cli','campo',''];
+  return '<span class="muted" style="font-size:11px">Agrupar por:</span>'+[0,1,2].map(i=>`<select class="fi" style="width:${i?125:135}px" title="Grupo ${i+1}: elegí con qué criterio agrupar" onchange="vGrpSet(${i},this.value,'${fn}')">${O.map(o=>`<option value="${o[0]}"${(g[i]||'')===o[0]?' selected':''}>${i+1}º ${o[0]===''?'ninguno':o[1]}</option>`).join('')}</select>`).join('');
+}
+function vGrpSet(i,v,fn){if(!_vv.grp)_vv.grp=['cli','campo',''];_vv.grp[i]=v;_vv.abre2.clear();if(typeof window[fn]==='function')window[fn]();}
 function vBarra(pg,extraHtml){
   const el=document.getElementById(pg+'-bar');if(!el)return;
   const camps=(DB.campanas||[]);
@@ -17150,97 +17190,6 @@ function vChipHtml(it,R,pref){
   const ck=window._vChk?`<input type="checkbox" class="vck" title="Tildar esta actividad (para cambiarle la fecha sola)" ${_vv.selIt.has(it.kind+':'+it.id)?'checked':''} onclick="event.stopPropagation();vvSelIt('${it.kind}:${it.id}',this.checked)" style="margin:0 4px 0 0;vertical-align:middle;cursor:pointer">`:'';
   return`<div class="vchip ${cls}${fut}" style="background:hsla(${H},70%,50%,.17);border-left-color:hsl(${H},62%,45%)" title="${hEsc(full)}" onclick="event.stopPropagation();vAbrir('${it.kind}','${it.id}')">${ck}<span class="vd">${b==='venc'?'⚠ ':''}${vFmt(it.ref)}</span>${pref?`<strong>${hEsc(pref)}</strong> · `:''}${it.icono} ${hEsc(vTxt(txt,38))}${it.mejora?' 💡':''}${it.rec?' 🔁':''}${it.resp?` <span class="vresp">👤 ${hEsc(vTxt(it.resp,14))}</span>`:''}${window._vChk&&it.kind==='A'&&it.tipo==='Aplicación'?`<span class="vdup" title="Orden de trabajo" onclick="event.stopPropagation();navTo('ot',{ids:['${it.id}']})">📋</span>`:''}${window._vChk?`<span class="vdup" title="Duplicar esta ${it.kind==='R'?'relevamiento':'actividad'} (la copia se abre para editar)" onclick="event.stopPropagation();vDuplicar('${it.kind}','${it.id}')">📄</span>`:''}</div>`;
 }
-
-// ══ ACTIVIDADES SEMANALES: esta semana (o esta y la próxima), sin día por día, agrupado en 2 niveles desplegables ══
-const _vsem={per:'sem2',venc:true,est:'pend',g1:'cli',g2:'campo',cerr:new Set()};
-const VSEM_CRIT=[['cli','Cliente'],['campo','Campo'],['lote','Lote'],['cultivo','Cultivo'],['tipo','Tipo de actividad'],['resp','Responsable'],['sem','Semana (vencidas / esta / próxima)'],['dia','Día de vencimiento'],['ninguno','— ninguno —']];
-function renderVistasSem(){
-  const opt=(v,cur,t)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`;
-  const crit=cur=>VSEM_CRIT.map(c=>opt(c[0],cur,c[1])).join('');
-  vBarra('vsem',`<select class="fi" style="width:175px" onchange="_vsem.per=this.value;vsemOut()" title="Qué período mirar">${opt('sem',_vsem.per,'📅 Solo esta semana')}${opt('sem2',_vsem.per,'📅 Esta y la próxima semana')}</select>
-    <label style="font-size:12px;display:flex;gap:4px;align-items:center" title="Las que ya pasaron su fecha límite y siguen pendientes"><input type="checkbox" ${_vsem.venc?'checked':''} onchange="_vsem.venc=this.checked;vsemOut()"> Con vencidas</label>
-    <select class="fi" style="width:150px" onchange="_vsem.est=this.value;vsemOut()" title="Estado">${opt('pend',_vsem.est,'Estado: Pendientes')}${opt('real',_vsem.est,'Estado: Realizadas (7 días)')}${opt('todas',_vsem.est,'Estado: Ambas')}</select>
-    <span class="muted" style="font-size:11px">Agrupar 1</span><select class="fi" style="width:140px" onchange="_vsem.g1=this.value;vsemOut()">${crit(_vsem.g1)}</select>
-    <span class="muted" style="font-size:11px">2</span><select class="fi" style="width:140px" onchange="_vsem.g2=this.value;vsemOut()">${crit(_vsem.g2)}</select>
-    <button class="btn bs bsm" onclick="vsemPlegar(false)" title="Abrir todos los grupos">▾ Abrir todo</button><button class="btn bs bsm" onclick="vsemPlegar(true)" title="Cerrar todos los grupos">▸ Cerrar todo</button>`);
-  vsemOut();
-}
-function vsemTog(k){if(_vsem.cerr.has(k))_vsem.cerr.delete(k);else _vsem.cerr.add(k);vsemOut();}
-function vsemPlegar(cerrar){
-  _vsem.cerr.clear();
-  if(cerrar)(_vsem._claves||[]).forEach(k=>_vsem.cerr.add(k));
-  vsemOut();
-}
-function vsemOut(){
-  const out=document.getElementById('vsem-out');if(!out)return;
-  const ctx=vCtx(),R=vRangos(),fin=_vsem.per==='sem'?R.finSem:R.finProx;
-  const desdeReal=vAdd(R.hoy,-7),DN=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
-  const est=_vsem.est;
-  let base=vItems().filter(it=>{
-    if(it.pend){
-      if(est==='real')return false;
-      if(!it.ref)return false;
-      if(it.ref<R.hoy)return _vsem.venc;
-      return it.ref<=fin;
-    }
-    return est!=='pend'&&it.real&&it.real>=desdeReal&&it.real<=R.hoy;
-  });
-  const items=vFiltrar(base,ctx,true);
-  const loteDe=it=>ctx.L[it.loteId]||(it.loteId?_findLote(x=>x.id===it.loteId):null)||null;
-  const nom=(o,fb)=>(o&&o.nombre)||fb;
-  const refDe=it=>it.pend?it.ref:it.real;
-  const G={
-    cli:it=>{const l=loteDe(it);return[nom(ctx.K[it.cliId||(l&&l.clienteId)],'(Sin cliente)'),0];},
-    campo:it=>{const l=loteDe(it);return[nom(ctx.C[it.campoId||(l&&l.campoId)],'(Sin campo)'),0];},
-    lote:it=>{const l=loteDe(it);return[nom(l,'(Sin lote)'),0];},
-    cultivo:it=>{const c=it.loteId?vCultivosLote(it.loteId.split('#')[0]).join(' / ')||'':'';return[c||'(Sin cultivo definido)',c?0:1];},
-    tipo:it=>[it.tipo||'—',0],
-    resp:it=>[it.resp||'(Sin responsable)',it.resp?0:1],
-    sem:it=>{if(!it.pend)return['✅ Realizadas',3];const r=it.ref;return r<R.hoy?['🔴 Vencidas',0]:r<=R.finSem?['Esta semana',1]:['Semana próxima',2];},
-    dia:it=>{if(!it.pend)return['✅ Realizadas',2e9];const r=it.ref;return r<R.hoy?['🔴 Vencidas',0]:[DN[vDow(r)]+' '+vFmt(r)+(r===R.hoy?' (hoy)':''),+r.replace(/-/g,'')];}
-  };
-  const fn=k=>k==='ninguno'?(()=>['',0]):G[k];
-  const f1=fn(_vsem.g1),f2=fn(_vsem.g2);
-  const t1=_vsem.g1!=='ninguno',t2=_vsem.g2!=='ninguno'&&_vsem.g2!==_vsem.g1;
-  // armar árbol
-  const root={};
-  items.forEach(it=>{
-    const a=f1(it),b=t2?f2(it):['',0];
-    const n1=root[a[0]]=root[a[0]]||{o:a[1],hijos:{},n:0};n1.n++;
-    const n2=n1.hijos[b[0]]=n1.hijos[b[0]]||{o:b[1],items:[]};n2.items.push(it);
-  });
-  const ord=(m)=>Object.keys(m).sort((x,y)=>(m[x].o-m[y].o)||naturalCmp(x,y));
-  const claves=[];
-  const filaIt=it=>{
-    const l=loteDe(it),H=vHue(it.tipo),r=refDe(it),venc=it.pend&&r&&r<R.hoy;
-    const dia=r?DN[vDow(r)]+' '+vFmt(r):'sin fecha';
-    return `<div onclick="vAbrir('${it.kind}','${it.id}')" style="cursor:pointer;display:flex;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--border);border-left:4px solid hsl(${H},62%,45%);font-size:12px;${it.pend?'':'opacity:.65'}">
-      <span style="min-width:74px;font-weight:600;${venc?'color:var(--red)':''}">${venc?'⚠ ':''}${dia}</span>
-      <span style="flex:1;min-width:0"><strong>${it.icono||''} ${hEsc(it.tipo)}</strong>${it.det?': '+hEsc(it.det):''}<br><span class="muted" style="font-size:11px">${l?hEsc(l.nombre):'—'}${it.rec?' · 🔁':''}${it.resp?' · 👤 '+hEsc(it.resp):''}${it.pend?'':' · ✅ hecha'}</span></span></div>`;
-  };
-  const cab=(k,txt,n,nivel)=>{
-    claves.push(k);const c=_vsem.cerr.has(k);
-    return `<div data-k="${hEsc(k)}" onclick="vsemTog(this.dataset.k)" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:${nivel===1?'8px 10px':'6px 10px 6px 22px'};background:${nivel===1?'var(--bg3,#e8efe9)':'var(--bg2)'};border-top:1px solid var(--border);font-weight:${nivel===1?700:600};font-size:${nivel===1?13:12}px"><span>${c?'▸':'▾'} ${hEsc(txt)}</span><span class="muted" style="font-size:11px">${n}</span></div>`;
-  };
-  let h='';
-  ord(root).forEach(k1=>{
-    const n1=root[k1],key1=_vsem.g1+':'+k1;
-    if(t1)h+=cab(key1,k1,n1.n+(n1.n===1?' actividad':' actividades'),1);
-    if(t1&&_vsem.cerr.has(key1))return;
-    ord(n1.hijos).forEach(k2=>{
-      const n2=n1.hijos[k2],key2=key1+'›'+_vsem.g2+':'+k2;
-      if(t2)h+=cab(key2,k2,n2.items.length+(n2.items.length===1?' actividad':' actividades'),2);
-      if(t2&&_vsem.cerr.has(key2))return;
-      n2.items.sort((a,b)=>(refDe(a)||'9').localeCompare(refDe(b)||'9')||String((loteDe(a)||{}).nombre||'').localeCompare(String((loteDe(b)||{}).nombre||'')))
-        .forEach(it=>{h+=filaIt(it);});
-    });
-  });
-  _vsem._claves=claves;
-  const lotes=new Set(items.map(i=>i.loteId).filter(Boolean)).size;
-  const per=_vsem.per==='sem'?'esta semana (hasta el '+vFmt(R.finSem)+')':'esta semana y la próxima (hasta el '+vFmt(R.finProx)+')';
-  const head=`<div class="muted" style="font-size:12px;margin:2px 0 8px"><strong>${items.length}</strong> actividad${items.length===1?'':'es'} en <strong>${lotes}</strong> lote${lotes===1?'':'s'} · ${per}${_vsem.venc&&est!=='real'?' + vencidas':''}</div>`;
-  out.innerHTML=head+(items.length?`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;max-width:900px;background:var(--bg)">${h}</div>`:'<div class="muted" style="padding:20px;text-align:center">No hay nada para ese período con estos filtros 🎉</div>');
-}
 // ══ POR VENCIMIENTO ══
 // Cartel de recurrentes: solo las que están en ventana AHORA o abren en los próximos 15 días.
 function vvRecBanner(){
@@ -17260,24 +17209,26 @@ function vvRecBanner(){
   el.innerHTML=`<div class="vaviso" style="display:block;margin-bottom:8px">🔁 <strong>Recurrentes para atender</strong> `+ks.map(g=>`<span class="vchip" style="margin:2px 6px 2px 0;display:inline-block" title="${g.est==='ahora'?'En ventana ahora':'Abre en los próximos 15 días'}">${g.est==='ahora'?'🟢':'⏳'} ${hEsc(g.n)} · ${g.c}${g.fin!=='9999'?' · hasta '+vFmt(g.fin):''}</span>`).join('')+` <a href="#" onclick="event.preventDefault();verTareasRecurrentesPendientes()">ver todas</a>${lejos?` <span style="color:var(--text3);font-size:11px">· ${lejos} más abren más adelante</span>`:''}</div>`;
 }
 function renderVistasVenc(){
-  vBarra('vvenc',`<select class="fi" style="width:150px" onchange="_vv.agr=this.value;vvOut()" title="Cómo agrupar las filas">
-      <option value="cli"${_vv.agr==='cli'?' selected':''}>Agrupar: Cliente › Campo</option>
-      <option value="cultivo"${_vv.agr==='cultivo'?' selected':''}>Agrupar: Cultivo › Cliente</option>
-      <option value="campo"${_vv.agr==='campo'?' selected':''}>Agrupar: Campo</option>
-      <option value="resp"${_vv.agr==='resp'?' selected':''}>Agrupar: Responsable › Cliente</option>
-      <option value="ninguno"${_vv.agr==='ninguno'?' selected':''}>Sin agrupar</option></select>
-    <select class="fi" style="width:190px" onchange="_vv.dias=this.value;if(this.value!=='off')_vv.cols.add('venc');vvOut()" title="Columnas: por período, o un día por columna">
-      <option value="off"${(_vv.dias||'off')==='off'?' selected':''}>Columnas: por período</option>
+  if(!_vv.dias)_vv.dias='off';
+  vBarra('vvenc',`${vGrpSel('vvOut')}
+    <select class="fi" style="width:290px" onchange="vvModoCol(this.value)" title="Columnas: por período, por semana completa, o un día por columna">
+      <option value="off"${_vv.dias==='off'&&_vv.modoCol==='off'?' selected':''}>Columnas: vencidas · esta semana · próxima · 30 días</option>
+      <option value="wsem"${_vv.dias==='off'&&_vv.modoCol==='wsem'?' selected':''}>📅 Esta semana (semana completa)</option>
+      <option value="wprox"${_vv.dias==='off'&&_vv.modoCol==='wprox'?' selected':''}>📅 Semana que viene (semana completa)</option>
+      <option value="wambas"${_vv.dias==='off'&&_vv.modoCol==='wambas'?' selected':''}>📅 Las 2 semanas (semana completa)</option>
       <option value="sem"${_vv.dias==='sem'?' selected':''}>📆 Esta semana, día por día</option>
-      <option value="prox"${_vv.dias==='prox'?' selected':''}>📆 Semana próxima, día por día</option>
-      <option value="ambas"${_vv.dias==='ambas'?' selected':''}>📆 Ambas semanas, día por día</option></select>
+      <option value="prox"${_vv.dias==='prox'?' selected':''}>📆 Semana que viene, día por día</option>
+      <option value="ambas"${_vv.dias==='ambas'?' selected':''}>📆 Las 2 semanas, día por día</option></select>
     <select class="fi" style="width:150px" onchange="_vv.estadoV=this.value;renderVistasVenc()" title="Estado de las actividades a mostrar">
       <option value="pend"${_vv.estadoV==='pend'?' selected':''}>Estado: Pendientes</option>
       <option value="real"${_vv.estadoV==='real'?' selected':''}>Estado: Realizadas</option>
       <option value="todas"${_vv.estadoV==='todas'?' selected':''}>Estado: Ambas</option></select>
     ${_vv.estadoV!=='pend'?`<select class="fi" style="width:140px" onchange="_vv.realDias=this.value;vvOut()" title="Cuánto para atrás mostrar de lo realizado"><option value="30"${_vv.realDias==='30'?' selected':''}>Realizadas: 30 días</option><option value="90"${_vv.realDias==='90'?' selected':''}>Realizadas: 90 días</option><option value="3650"${_vv.realDias==='3650'?' selected':''}>Realizadas: todas</option></select>`:''}
-    <label style="font-size:12px;display:flex;gap:4px;align-items:center"><input type="checkbox" ${_vv.soloPend?'checked':''} onchange="_vv.soloPend=this.checked;if(this.checked)_vv.soloSin=false;renderVistasVenc()"> Solo lotes con pendientes</label>
-    <label style="font-size:12px;display:flex;gap:4px;align-items:center" title="Lotes que no tienen ninguna actividad ni relevamiento pendiente"><input type="checkbox" ${_vv.soloSin?'checked':''} onchange="_vv.soloSin=this.checked;if(this.checked)_vv.soloPend=false;renderVistasVenc()"> Solo lotes sin actividad</label>`);
+    <button class="btn bs bsm" onclick="vvCampos(true)" title="Abrir los grupos cerrados para ver todos sus lotes">▾ Abrir todo</button><button class="btn bs bsm" onclick="vvCampos(false)" title="Cerrar el último grupo (ej. los campos): queda cada uno con sus actividades">▸ Cerrar campos</button>
+    <select class="fi" style="width:210px" onchange="vvLotesVis(this.value)" title="Qué lotes mostrar. Para la revisión semanal conviene ver todos: los que no tienen nada son un recordatorio">
+      <option value="todos"${(_vv.lotesVis||'todos')==='todos'?' selected':''}>Lotes: todos</option>
+      <option value="con"${_vv.lotesVis==='con'?' selected':''}>Solo lotes CON actividades</option>
+      <option value="sin"${_vv.lotesVis==='sin'?' selected':''}>Solo lotes SIN actividades</option></select>`);
   vvRecBanner();vvOut();
 }
 function vvDiasLista(dm,R){
@@ -17288,15 +17239,29 @@ function vvDiasLista(dm,R){
   if(dm==='prox'||dm==='ambas')rango(vAdd(R.finSem,1),R.finProx);
   return out;
 }
+function vvLotesVis(v){_vv.lotesVis=v;_vv.soloPend=(v==='con');_vv.soloSin=(v==='sin');vvOut();}
+function vvModoCol(v){
+  _vv.modoCol=v;
+  if(v==='wsem'||v==='wprox'||v==='wambas'){_vv.dias='off';_vv.cols=new Set(v==='wsem'?['venc','sem']:v==='wprox'?['venc','prox']:['venc','sem','prox']);}
+  else if(v==='off'){_vv.dias='off';_vv.cols=new Set(['venc','sem','prox','d30']);}
+  else{_vv.dias=v;_vv.cols.add('venc');}
+  renderVistasVenc();
+}
 function vvToggleHor(){_vv.horizonte=_vv.horizonte==='30'?'todo':'30';vistasRender();}
-function vvCol(k){if(_vv.cols.has(k))_vv.cols.delete(k);else _vv.cols.add(k);vvOut();}
+function vvCol(k){_vv.modoCol='off';if(_vv.cols.has(k))_vv.cols.delete(k);else _vv.cols.add(k);vvOut();}
 function vvColsPreset(p){
+  _vv.modoCol='off';
   _vv.cols=new Set(p==='sem'?['venc','sem']:p==='sem2'?['venc','sem','prox']:p==='todo'?['venc','sem','prox','d30','mas','sin']:['venc','sem','prox','d30']);
   vvOut();
 }
 function vvNuevaEn(id){abrirModalActividadMasiva([id],'',vCampSel());}
 function vvExp(k){if(_vv.exp.has(k))_vv.exp.delete(k);else _vv.exp.add(k);vvOut();}
-function vvColap(k){if(_vv.colap.has(k))_vv.colap.delete(k);else _vv.colap.add(k);vvOut();}
+function vvColap(k){
+  if(_vv._defColLvl&&k.indexOf('g'+_vv._defColLvl+':')===0){if(_vv.abre2.has(k))_vv.abre2.delete(k);else _vv.abre2.add(k);}
+  else{if(_vv.colap.has(k))_vv.colap.delete(k);else _vv.colap.add(k);}
+  vvOut();
+}
+function vvCampos(abrir){_vv.abre2.clear();if(abrir&&_vv._defColLvl)Object.keys(_vv._grupos||{}).forEach(k=>{if(k.indexOf('g'+_vv._defColLvl+':')===0)_vv.abre2.add(k);});_vv.colap.clear();vvOut();}
 function vvSelLote(id,ch){if(ch)_vv.sel.add(id);else _vv.sel.delete(id);vvBulk();}
 function vvSelGrupo(key,ch){(_vv._grupos[key]||[]).forEach(id=>{if(ch)_vv.sel.add(id);else _vv.sel.delete(id);});vvOut();}
 function vvEliminarTildadas(){
@@ -17420,26 +17385,33 @@ function vmTabla(cfg){
     if(q&&!f.items.length&&![f.l.nombre,f.cName,f.kName].join(' ').toLowerCase().includes(q))return false;
     return true;
   });
-  const agr=_vv.agr,sc=cfg.sort&&cfg.sort.col?cfg.sort:null;
-  if(agr==='resp'){
+  const sc=cfg.sort&&cfg.sort.col?cfg.sort:null;
+  const lv=[];(_vv.grp||['cli','campo','']).forEach(x=>{if(x&&!lv.includes(x)&&lv.length<3)lv.push(x);});
+  if(lv.includes('resp')){
     // un mismo lote puede aparecer bajo varios responsables, cada vez solo con lo suyo
     const nf=[];
-    filas.forEach(f=>{const m={};f.items.forEach(x=>{const r=x.it.resp||'Sin responsable';(m[r]=m[r]||[]).push(x);});Object.entries(m).forEach(([r,its])=>nf.push({...f,resp:r,items:its}));});
+    filas.forEach(f=>{const m={};f.items.forEach(x=>{const r=x.it.resp||'Sin responsable';(m[r]=m[r]||[]).push(x);});Object.entries(m).forEach(([r,its])=>nf.push({...f,resp:r,items:its}));if(!f.items.length)nf.push({...f,resp:'Sin responsable'});});
     filas=nf;
   }
-  const k1=f=>agr==='cli'?f.kName:agr==='cultivo'?f.cult:agr==='campo'?(f.kName+' — '+f.cName):agr==='resp'?(f.resp==='Sin responsable'?'❔ Sin responsable':'👤 '+f.resp):'';
-  const k2=f=>agr==='cli'?f.cName:agr==='cultivo'?f.kName:agr==='resp'?f.kName:'';
-  filas.sort((a,b)=>(agr==='resp'?((a.resp==='Sin responsable')-(b.resp==='Sin responsable')):0)||naturalCmp(k1(a),k1(b))||naturalCmp(k2(a),k2(b))||vmCmpKey(a,b,sc)||naturalCmp(a.l.nombre,b.l.nombre));
+  const _rl=f=>f.resp==='Sin responsable'?'❔ Sin responsable':'👤 '+f.resp;
+  const urgDe=f=>f.items.some(x=>x.b==='venc')?'🔴 Con vencidas':f.items.some(x=>x.b!=='real'&&vis.some(c=>c.k===x.b))?'🟡 Con tareas en estas columnas':'⚪ Sin tareas en estas columnas';
+  const URG_R={'🔴 Con vencidas':0,'🟡 Con tareas en estas columnas':1};
+  const KV=(c,i,f)=>c==='cli'?f.kName:c==='campo'?(lv.slice(0,i).includes('cli')?f.cName:f.kName+' — '+f.cName):c==='cultivo'?f.cult:c==='resp'?_rl(f):c==='urg'?urgDe(f):'';
+  const rank=(c,f)=>c==='resp'?(f.resp==='Sin responsable'?1:0):c==='urg'?(URG_R[urgDe(f)]===undefined?2:URG_R[urgDe(f)]):0;
+  const path=(f,i)=>lv.slice(0,i+1).map((c,j)=>KV(c,j,f));
+  filas.sort((x,y)=>{for(let i=0;i<lv.length;i++){const d=rank(lv[i],x)-rank(lv[i],y)||naturalCmp(KV(lv[i],i,x),KV(lv[i],i,y));if(d)return d;}return vmCmpKey(x,y,sc)||naturalCmp(x.l.nombre,y.l.nombre);});
   if(cfg.visIds)_vv._visIds=filas.map(f=>f.l.id);
-  const g1={},g2={};_vv._grupos={};
+  const G=lv.map(()=>({}));_vv._grupos={};
   const acum=(g,key,f)=>{
     const o=g[key]=g[key]||{n:0,ha:0,cnt:{},ids:[]};
     o.n++;o.ha+=(+f.l.ha||0);o.ids.push(f.l.id);
     f.items.forEach(x=>{o.cnt[x.b]=(o.cnt[x.b]||0)+1;(o.its=o.its||[]).push({x,ln:f.l.nombre});});
   };
-  filas.forEach(f=>{if(agr!=='ninguno')acum(g1,k1(f),f);if(k2(f))acum(g2,k1(f)+'|'+k2(f),f);});
-  Object.keys(g1).forEach(k=>_vv._grupos['g1:'+k]=g1[k].ids);
-  Object.keys(g2).forEach(k=>_vv._grupos['g2:'+k]=g2[k].ids);
+  filas.forEach(f=>{lv.forEach((c,i)=>acum(G[i],path(f,i).join('|'),f));});
+  G.forEach((g,i)=>Object.keys(g).forEach(k=>_vv._grupos['g'+(i+1)+':'+k]=g[k].ids));
+  // por defecto el último nivel (ej. el campo) viene cerrado: se ve cada campo con sus actividades; al abrirlo aparecen TODOS sus lotes
+  const defLvl=(cfg.defCol2&&lv.length>=2)?lv.length:0;_vv._defColLvl=defLvl;
+  const colG=(i,key)=>defLvl===i+1?!_vv.abre2.has(key):_vv.colap.has(key);
   const totales={};
   items.forEach(it=>{const b=bk(it);totales[b]=(totales[b]||0)+1;});
   const sortAsc=(a,b)=>(((a.x||a).it.ref)||'').localeCompare(((b.x||b).it.ref)||'');
@@ -17455,7 +17427,7 @@ function vmTabla(cfg){
   if(tiposPres.length)h+=`<div class="vleg"><span class="muted">Colores por tipo:</span>${tiposPres.map(t=>`<span><i style="background:hsl(${vHue(t)},62%,45%)"></i>${hEsc(t)}</span>`).join('')}<span class="muted">· ⚠ rojo = vencida · 🔁 recurrente · 💡 mejora</span></div>`;
   const flecha=c=>sc&&sc.col===c.k?(sc.dir>0?' ▲':' ▼'):'';
   h+=`<table class="vtbl" style="min-width:${240+vis.length*190}px"><colgroup><col style="width:30px"><col style="width:210px">${vis.map(()=>'<col>').join('')}</colgroup><thead><tr><th></th><th>Lote</th>${vis.map(c=>`<th${cfg.sortFn?` style="cursor:pointer" onclick="${cfg.sortFn}('${c.k}')" title="Tocá para ordenar los lotes por la fecha de esta columna"`:''}>${c.t}${flecha(c)}${c.s?`<small>${c.s}</small>`:''}<small><strong>${totales[c.k]||0}</strong> en total</small></th>`).join('')}</tr></thead><tbody>`;
-  let last1=null,last2=null;
+  const last=[];
   const cell=(f,c)=>{
     const arr=f.items.filter(x=>x.b===c.k).sort(sortAsc);
     if(!arr.length)return'<td></td>';
@@ -17465,22 +17437,22 @@ function vmTabla(cfg){
   };
   const qk=k=>hEsc(k).replace(/'/g,"\\'");
   filas.forEach(f=>{
-    const a1=k1(f),a2=k2(f);
-    const HK=vHue('K'+(agr==='cultivo'?f.cult:agr==='resp'?f.resp:f.kName));
-    const key1='g1:'+a1,key2='g2:'+a1+'|'+a2;
-    if(agr!=='ninguno'&&a1!==last1){
-      const g=g1[a1];last1=a1;last2=null;
-      if(h.includes('<tbody>')&&h.split('<tbody>')[1].length>0)h+=`<tr class="vsp"><td colspan="${vis.length+2}"></td></tr>`;
-      h+=`<tr class="vg1" style="--hk:${HK}" onclick="vvColap('${qk(key1)}')"><td onclick="event.stopPropagation()"><input type="checkbox" ${checkTodos(g.ids)?'checked':''} onchange="vvSelGrupo('${qk(key1)}',this.checked)"></td><td>${_vv.colap.has(key1)?'▸':'▾'} ${hEsc(a1)}<small class="muted" style="display:block;font-weight:400">${g.n} lote${g.n>1?'s':''} · ${Math.round(g.ha*10)/10} ha</small></td>${numCells(g.cnt,g,_vv.colap.has(key1))}</tr>`;
+    const HK=vHue('K'+(lv.length?path(f,0)[0]:f.kName));
+    let oculto=false;
+    for(let i=0;i<lv.length&&!oculto;i++){
+      const pth=path(f,i),pj=pth.join('|'),key='g'+(i+1)+':'+pj,col=colG(i,key);
+      if(last[i]!==pj){
+        last[i]=pj;
+        const g=G[i][pj];
+        if(i===0&&h.includes('<tbody>')&&h.split('<tbody>')[1].length>0)h+=`<tr class="vsp"><td colspan="${vis.length+2}"></td></tr>`;
+        h+=`<tr class="vg${i+1}" style="--hk:${HK}" onclick="vvColap('${qk(key)}')"><td onclick="event.stopPropagation()"><input type="checkbox" ${checkTodos(g.ids)?'checked':''} onchange="vvSelGrupo('${qk(key)}',this.checked)"></td><td style="padding-left:${i*18}px">${col?'▸':'▾'} ${hEsc(pth[i])}<small class="muted" style="display:block;font-weight:400">${g.n} lote${g.n>1?'s':''} · ${Math.round(g.ha*10)/10} ha</small></td>${numCells(g.cnt,g,col)}</tr>`;
+      }
+      if(col)oculto=true;
     }
-    if(_vv.colap.has(key1))return;
-    if(a2&&a2!==last2){
-      const g=g2[a1+'|'+a2];last2=a2;
-      h+=`<tr class="vg2" style="--hk:${HK}" onclick="vvColap('${qk(key2)}')"><td onclick="event.stopPropagation()"><input type="checkbox" ${checkTodos(g.ids)?'checked':''} onchange="vvSelGrupo('${qk(key2)}',this.checked)"></td><td style="padding-left:18px">${_vv.colap.has(key2)?'▸':'▾'} ${hEsc(a2)}<small class="muted" style="display:block;font-weight:400">${g.n} lote${g.n>1?'s':''} · ${Math.round(g.ha*10)/10} ha</small></td>${numCells(g.cnt,g,_vv.colap.has(key2))}</tr>`;
-    }
-    if(a2&&_vv.colap.has(key2))return;
-    const pad=agr==='ninguno'?0:(a2?32:18);
-    h+=`<tr class="vl" style="--hk:${HK}"><td><input type="checkbox" ${_vv.sel.has(f.l.id)?'checked':''} onchange="vvSelLote('${f.l.id}',this.checked)"></td><td style="padding-left:${pad+8}px"><a href="#" onclick="event.preventDefault();navTo('lote',{loteId:'${f.l.id}',cliId:'${f.l.clienteId}',campoId:'${f.l.campoId}'})" style="color:inherit;font-weight:600;text-decoration:underline;text-decoration-style:dotted">${hEsc(f.l.nombre)}</a>${f.l.ha?` <span class="muted">${f.l.ha} ha</span>`:''} <button class="btn bs bxs" title="Agregar una actividad en este lote" onclick="vvNuevaEn('${f.l.id}')">➕</button><small class="muted" style="display:block">${agr==='ninguno'?hEsc(f.kName)+' — '+hEsc(f.cName)+' · ':''}${agr==='cli'||agr==='ninguno'||agr==='campo'?hEsc(f.cult==='Sin cultivo cargado'?'sin cultivo':f.cult):''}${agr==='cultivo'?hEsc(f.cName):''}</small></td>${vis.map(c=>cell(f,c)).join('')}</tr>`;
+    if(oculto)return;
+    const pad=lv.length?18*lv.length:0;
+    const sub=[(!lv.includes('cli')?f.kName:''),(!lv.includes('campo')?f.cName:'')].filter(Boolean).join(' — ')+(!lv.includes('cultivo')?((!lv.includes('cli')||!lv.includes('campo'))?' · ':'')+(f.cult==='Sin cultivo cargado'?'sin cultivo':f.cult):'');
+    h+=`<tr class="vl" style="--hk:${HK}"><td><input type="checkbox" ${_vv.sel.has(f.l.id)?'checked':''} onchange="vvSelLote('${f.l.id}',this.checked)"></td><td style="padding-left:${pad+8}px"><a href="#" onclick="event.preventDefault();navTo('lote',{loteId:'${f.l.id}',cliId:'${f.l.clienteId}',campoId:'${f.l.campoId}'})" style="color:inherit;font-weight:600;text-decoration:underline;text-decoration-style:dotted">${hEsc(f.l.nombre)}</a>${f.l.ha?` <span class="muted">${f.l.ha} ha</span>`:''} <button class="btn bs bxs" title="Agregar una actividad en este lote" onclick="vvNuevaEn('${f.l.id}')">➕</button><small class="muted" style="display:block">${hEsc(sub)}</small></td>${vis.map(c=>cell(f,c)).join('')}</tr>`;
   });
   if(!filas.length)h+=`<tr><td colspan="${vis.length+2}" class="muted" style="padding:20px;text-align:center">No hay lotes con esos filtros.</td></tr>`;
   if(cfg.showGen&&gen.length&&!_mselGet('vv-cli').size&&!_mselGet('vv-campo').size&&!_mselGet('vv-cult').size){
@@ -17546,7 +17518,7 @@ function vvOut(){
     h+=`<div class="vaviso" style="background:var(--red-bg);color:var(--red)">🚫 Lotes que cumplen los demás filtros pero <strong>NO contienen ${[...ftSet].join(' / ')}</strong> en: ${colsTxt}. <a onclick="vvSelTodos()">Tildar todos</a> para crearles la actividad de una vez.</div>`;
   }
   window._vChk=true;
-  try{vmTabla({outId:'vvenc-out',ctx,R,cols:vis,items,bk,header:h,inv,rowFilter,sort:_vv.sortV.venc,sortFn:'vvSort',showGen:!inv&&est!=='real',visIds:true});}finally{window._vChk=false;}
+  try{vmTabla({outId:'vvenc-out',ctx,R,cols:vis,items,bk,header:h,inv,rowFilter,sort:_vv.sortV.venc,sortFn:'vvSort',showGen:!inv&&est!=='real',visIds:true,defCol2:true});}finally{window._vChk=false;}
   vvBulk();
 }
 // ══ POR ESTADO: lotes en filas, Pendientes / Realizadas en columnas ══
@@ -17555,12 +17527,7 @@ function renderVistasEstado(){
       <option value="todos"${_vv.estRows==='todos'?' selected':''}>Lotes: todos</option>
       <option value="con"${_vv.estRows==='con'?' selected':''}>Solo lotes CON pendientes</option>
       <option value="sin"${_vv.estRows==='sin'?' selected':''}>Solo lotes SIN pendientes</option></select>
-    <select class="fi" style="width:150px" onchange="_vv.agr=this.value;vestOut()" title="Cómo agrupar las filas">
-      <option value="cli"${_vv.agr==='cli'?' selected':''}>Agrupar: Cliente › Campo</option>
-      <option value="cultivo"${_vv.agr==='cultivo'?' selected':''}>Agrupar: Cultivo › Cliente</option>
-      <option value="campo"${_vv.agr==='campo'?' selected':''}>Agrupar: Campo</option>
-      <option value="resp"${_vv.agr==='resp'?' selected':''}>Agrupar: Responsable › Cliente</option>
-      <option value="ninguno"${_vv.agr==='ninguno'?' selected':''}>Sin agrupar</option></select>
+    ${vGrpSel('vestOut')}
     <select class="fi" style="width:150px" onchange="_vv.realDias=this.value;vestOut()" title="Cuánto para atrás mostrar de lo realizado"><option value="30"${_vv.realDias==='30'?' selected':''}>Realizadas: 30 días</option><option value="90"${_vv.realDias==='90'?' selected':''}>Realizadas: 90 días</option><option value="3650"${_vv.realDias==='3650'?' selected':''}>Realizadas: todas</option></select>`);
   vestOut();
 }
@@ -17592,12 +17559,7 @@ function renderVistasTipo(){
       <option value="pend"${_vv.estadoT==='pend'?' selected':''}>Solo pendientes</option>
       <option value="real"${_vv.estadoT==='real'?' selected':''}>Solo realizadas</option>
       <option value="todas"${_vv.estadoT==='todas'?' selected':''}>Pendientes y realizadas</option></select>
-    <select class="fi" style="width:150px" onchange="_vv.agr=this.value;vtipoOut()" title="Cómo agrupar las filas">
-      <option value="cli"${_vv.agr==='cli'?' selected':''}>Agrupar: Cliente › Campo</option>
-      <option value="cultivo"${_vv.agr==='cultivo'?' selected':''}>Agrupar: Cultivo › Cliente</option>
-      <option value="campo"${_vv.agr==='campo'?' selected':''}>Agrupar: Campo</option>
-      <option value="resp"${_vv.agr==='resp'?' selected':''}>Agrupar: Responsable › Cliente</option>
-      <option value="ninguno"${_vv.agr==='ninguno'?' selected':''}>Sin agrupar</option></select>`);
+    ${vGrpSel('vtipoOut')}`);
   vtipoOut();
 }
 function vtipoToggle(t,hay){const cur=(_vv.tipoVis[t]!==undefined)?_vv.tipoVis[t]:hay;_vv.tipoVis[t]=!cur;vtipoOut();}
@@ -17722,7 +17684,7 @@ generarTareasRecurrentesActivas();
 });
 actualizarCampanitaTareas();
 badgeRevisarProgramar(3000);setInterval(()=>{if(!document.hidden)badgeRevisarProgramar(10);},120000); // el cartel de Para revisar se mantiene solo (también cuando llegan datos de la nube)
-navTo('vistas-sem'); // la app abre en Vistas › Actividades semanales
+navTo('vistas-venc'); // la app abre en Vistas › Por vencimiento (próximos 30 días)
 window.addEventListener('beforeunload',()=>{
   if(_fbSyncPending&&_docRef&&_fbReady){_fbSync();}
 });
