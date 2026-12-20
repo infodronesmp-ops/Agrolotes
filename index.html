@@ -447,7 +447,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v300</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v302</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1893,7 +1893,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
           <div class="field"><label>Fecha límite <span class="muted">(opcional)</span></label><input type="date" id="act-fecha-fin" class="fi"></div>
         </div>
         <div class="field"><label>Campaña</label>
-          <select id="act-camp" class="fi"><option value="">Seleccioná...</option></select>
+          <select id="act-camp" class="fi" onchange="actRolPintar()"><option value="">Seleccioná...</option></select>
         </div>
         <div class="field"><label>👤 Responsable <span class="muted">(opcional — quién tiene que hacerla)</span></label>
           <select id="act-resp" class="fi resp-sel" data-blank="— Sin asignar —" onfocus="respSelRefrescar()" onchange="respSelCambio(this)"></select>
@@ -3484,6 +3484,7 @@ function revisarSecciones(){
     {t:'🔁 Lotes con nombre repetido',d:'Mismo nombre dentro de un mismo campo: suelen ser duplicados.',items:(()=>{const g={};(DB.lotes||[]).forEach(l=>{const k=l.campoId+'|'+_normS(l.nombre).replace(/\s+/g,' ').trim();(g[k]=g[k]||[]).push(l);});return Object.values(g).filter(a=>a.length>1).flat().map(o=>({k:'lote',o}));})()},
     {t:'🔬 Diagnósticos sin nombre común o sin categoría',d:'Del catálogo de diagnósticos: sin nombre común, o con una categoría que ya no existe. Si no tiene categoría se toma como "Maleza".',items:(DB.malezas||[]).map(m=>{const f=[];if(!m.comun)f.push('nombre común');if(m.incompleto)f.push('nombre científico (lo cargaste desde el campo)');if(m.categoria&&!categoriasDiag().some(c=>c.nombre===m.categoria))f.push('categoría ("'+m.categoria+'" no existe)');return f.length?{k:'mal',o:m,falta:f}:null;}).filter(Boolean).sort((a,b)=>_normS(a.o.cientifico).localeCompare(_normS(b.o.cientifico),'es'))},
     {t:'📝 Pendientes de campo con fecha vencida',d:'Cosas que anotaste para ver en un lote o campo y cuya fecha ya pasó. ✔ Visto o ✕ Ya no hace falta las saca de acá; o cambiale la fecha.',items:(DB.pendientes||[]).filter(q=>!q.borrado&&q.estado==='pendiente'&&q.fechaPara&&q.fechaPara<hoyLocal()).sort((a,b)=>a.fechaPara.localeCompare(b.fechaPara)).map(o=>({k:'pend',o}))},
+    {t:'🌾 Siembra o cosecha repetida',d:'Un lote tiene una sola siembra y una sola cosecha por cultivo en cada campaña (si dura varios días, un día promedio). Elegí cuál queda: las otras van a la Papelera. Si en realidad son dos cultivos (ej. cebada y maíz de 2ª), cargá el segundo en Campañas.',items:scDuplicados().map(o=>({k:'scdup',o}))},
     {t:'🎥 Drive de videos',d:'Problemas con la subida de videos a tu Drive: falta conectar, videos sin subir, falla o poco espacio.',items:vidAlertas()},
     {t:'🎥 Videos pendientes',d:'Falta pegar el enlace del video. Si no lo vas a cargar, marcalo ✔ Listo y sale de acá. <button class="btn bs bxs" onclick="event.stopPropagation();vidListoTodos()">✔ Marcar todos como listos</button>',items:(DB.relevamientos||[]).filter(r=>!r.borrado&&(r.adjuntos||[]).some(a=>a.tipo==='vpend'&&!a.resuelto)).map(o=>({k:'vid',o}))}
   ];
@@ -3510,6 +3511,7 @@ function renderRevisar(){
       if(it.k==='pend'){return pendFilaRevisar(it.o);}
       if(it.k==='pusoinfo'){return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;background:var(--accent-bg)"><span>📅 Hay <strong>${it.n}</strong> producto(s) sin definir si los usás todo el año, por temporada o pausados (sin eso no puedo avisarte de sus precios).</span><button type="button" class="btn bp bxs" onclick="prodTempAbrir()">Configurarlos</button></div>`;}
       if(it.k==='pprec'){const pr=it.o;return `<div style="padding:7px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><strong>${hEsc(pr.nombre)}</strong> <span class="muted">${hEsc(pr.tipo||'')}</span><br><span class="muted" style="font-size:11px">actualizado hace ${it.dias} días${pr.uso==='temp'?' · temporada '+MESES_C[(pr.mesDesde||1)-1]+'–'+MESES_C[(pr.mesHasta||1)-1]:''}</span></span><span style="display:flex;gap:6px;align-items:center">USD <input type="number" step="0.01" id="pp-${pr.id}" value="${pr.precio}" class="fi" style="width:80px;padding:4px"><button type="button" class="btn bp bxs" onclick="prodPrecioGuardar('${pr.id}')">Guardar precio</button><button type="button" class="btn bs bxs" onclick="prodPrecioAlDia('${pr.id}')">✔ Al día</button></span></div>`;}
+      if(it.k==='scdup'){const g=it.o;const l=_findLote(x=>x.id===g.loteId);const ids=g.acts.map(a=>a.id).join(',');return `<div style="padding:8px 10px;border-top:1px solid var(--border);font-size:12px"><div><strong>${g.tipo}</strong> repetida · ${l?_dondeHTML(l,true):'?'} · ${hEsc(g.nombre||'')} · ${hEsc(g.camp)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">${g.acts.map(a=>`<button type="button" class="btn bs bxs" onclick="event.stopPropagation();scDejarSola('${a.id}','${ids}')">Dejar la del ${_scFmt(_scFechaDe(a))}${a.estado==='Pendiente'||!a.fechaRealizacion?' (pendiente)':''}</button><button type="button" class="btn bs bxs" onclick="event.stopPropagation();openModalActividad(null,null,null,'${a.id}')">abrir</button>`).join('')}</div></div>`;}
       if(it.k==='ciclo'){const l=it.o;return `<div style="padding:7px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><strong>Lote</strong> · ${_dondeHTML(l,true)} · ${hEsc(getCultivoDeLote(l.id,getCampanaActiva()))}<br><span class="muted" style="font-size:11px">${hEsc(it.txt)}</span></span><span style="display:flex;gap:6px"><button type="button" class="btn bs bxs" onclick="navTo('lote',{loteId:'${l.id}',cliId:'${l.clienteId}',campoId:'${l.campoId}'})">Ver lote</button><button type="button" class="btn bs bxs" onclick="cicloOk('${l.id}','${it.tipo}')">✔ Está bien así</button></span></div>`;}
       if(it.k==='vid'){const r=it.o;const vs=(r.adjuntos||[]).filter(a=>a.tipo==='vpend'&&!a.resuelto);return `<div style="padding:7px 10px;border-top:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><strong>${hEsc(r.corto||'Relevamiento')}</strong> · ${_dondeHTML(r,false)}<br>${vs.map(a=>`<span class="muted" style="font-size:11px">🎬 ${hEsc(a.ref||'video sin enlace')}</span>`).join('<br>')}</span><span style="display:flex;gap:6px"><button class="btn bs bxs" onclick="event.stopPropagation();openModalRelev('${r.id}')" title="Abrir para pegar el enlace">🔗 Pegar enlace</button><button class="btn bp bxs" onclick="event.stopPropagation();vidListo('${r.id}')" title="No voy a cargar el enlace: sacarlo de la lista">✔ Listo</button></span></div>`;}
       if(it.k==='lrel'){const l=it.o;return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>Lote</strong> · ${_dondeHTML(l,true)} · ${hEsc(getCultivoDeLote(l.id,it.camp))}<br><span class="muted" style="font-size:11px">${it.dias===null?'Nunca se relevó':'Último relevamiento hace '+it.dias+' días'}</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn bp bxs" onclick="revProgramarRelev('${l.id}','${hEsc(it.camp)}')">+ Programar relevamiento</button><button class="btn bs bxs" onclick="revPausarLote('${l.id}',30)" title="No voy a ir en el próximo mes: no avisar por 30 días">💤 30 días</button><button class="btn bs bxs" onclick="revPausarLote('${l.id}',60)" title="No avisar por 60 días">💤 60</button><input type="date" title="No avisar hasta esta fecha" onchange="revPausarLoteFecha('${l.id}',this.value)" style="font-size:11px;padding:2px 3px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text);width:112px"></span></div>`;}
@@ -4238,7 +4240,7 @@ function planItemsDeLote(loteId,camp){
   });
   (DB.actividades||[]).forEach(a=>{
     if(!_ids.has(a.loteId)||a.borrado||a.tipo==='Relevamiento'||a.campaña!==camp)return;
-    items.push({esRelev:false,id:a.id,tipo:a.tipo,estado:estadoDe(a),fecha:a.fecha||null,fechaFin:a.fechaFin||null,real:a.fechaRealizacion||null,momento:a.momento||null,mejoraProgramada:!!a.mejoraProgramada});
+    items.push({esRelev:false,id:a.id,rol:a.rol||null,tipo:a.tipo,estado:estadoDe(a),fecha:a.fecha||null,fechaFin:a.fechaFin||null,real:a.fechaRealizacion||null,momento:a.momento||null,mejoraProgramada:!!a.mejoraProgramada});
   });
   items.forEach(i=>{i.ref=i.real||i.fechaFin||i.fecha||'';}); // si ya se hizo, la real; si no, manda la fecha LÍMITE y recién después la de inicio
   return items;
@@ -5002,7 +5004,7 @@ function calItemsDeLote(loteId){
   });
   (DB.actividades||[]).forEach(a=>{
     if(a.loteId!==loteId||a.borrado||a.tipo==='Relevamiento')return;
-    items.push({esRelev:false,id:a.id,tipo:a.tipo,estado:estadoDe(a),fecha:a.fecha||null,fechaFin:a.fechaFin||null,real:a.fechaRealizacion||null,campaña:a.campaña||'',cultivo:baseCultivo(a.campaña?getCultivoDeLote(a.loteId,a.campaña):''),mejoraProgramada:!!a.mejoraProgramada});
+    items.push({esRelev:false,id:a.id,rol:a.rol||null,tipo:a.tipo,estado:estadoDe(a),fecha:a.fecha||null,fechaFin:a.fechaFin||null,real:a.fechaRealizacion||null,campaña:a.campaña||'',cultivo:baseCultivo(a.campaña?getCultivoDeLote(a.loteId,a.campaña):''),mejoraProgramada:!!a.mejoraProgramada});
   });
   items.forEach(i=>{i.ref=i.real||i.fechaFin||i.fecha||'';}); // si ya se hizo, la real; si no, manda la fecha LÍMITE y recién después la de inicio
   return items;
@@ -6691,8 +6693,10 @@ function cosechaRealLote(loteId,camp){
    if(ps.length){const f=ps.map(pt=>cosechaRealLote(pt.id,camp));return f.every(Boolean)?f.sort()[f.length-1]:null;}}
   if(cierreSoloForraje(loteId,camp))return null; // solo forraje: no hay cosecha
   const need=Math.max(1,rolesCosecha(loteId,camp).length);
-  const cos=planItemsDeLote(loteId,camp).filter(i=>i.tipo==='Cosecha'&&i.estado==='Realizada').map(i=>i.real||i.fecha||i.fechaFin||'').filter(Boolean).sort();
-  return cos.length>=need?cos[cos.length-1]:null;
+  const cosI=planItemsDeLote(loteId,camp).filter(i=>i.tipo==='Cosecha'&&i.estado==='Realizada');
+  const cos=cosI.map(i=>i.real||i.fecha||i.fechaFin||'').filter(Boolean).sort();
+  const nDist=new Set(cosI.filter(i=>i.rol).map(i=>i.rol)).size+cosI.filter(i=>!i.rol).length; // dos cosechas del mismo cultivo no cuentan doble
+  return nDist>=need&&cos.length?cos[cos.length-1]:null;
 }
 // Fecha teórica del lote (o la que editaste a mano): solo para los avisos de "falta cargar".
 function fechaCierreAlertaLote(loteId,camp){
@@ -12875,8 +12879,10 @@ function tlGuardarActividadMasiva(){
     ['variedad','densidad','rendimiento','labor','fprod','fdosis'].forEach(k=>{
       const el=document.getElementById('act-'+k);if(el&&el.value.trim())datos[k]=el.value.trim();
     });
+    let _scSalt=0;
     loteIds.forEach(loteId=>{
       const lote=_findLote(l=>l.id===loteId);if(!lote)return;
+      if(tipo==='Siembra'||tipo==='Cosecha'){const _o={tipo,loteId,campaña,id:null,fechaRealizacion:fechaReal};if(scChequear(_o)||scSegundaBloqueo(_o)){_scSalt++;return;}}
       const actObj={
         id:uid(),loteId,clienteId:lote.clienteId,campoId:lote.campoId,
         tipo,fecha:fechaA,fechaFin:fechaFinA||null,campaña,obs,datos,
@@ -12890,7 +12896,7 @@ function tlGuardarActividadMasiva(){
       count++;
     });
     save();closeModal('modal-act-masiva');
-    mostrarSnackbar(`✅ Actividad "${tipo}" creada en ${count} lote(s)`);
+    mostrarSnackbar(`✅ Actividad "${tipo}" creada en ${count} lote(s)`+(_scSalt?` — ${_scSalt} lote(s) ya tenían esa ${tipo.toLowerCase()} y no se repitió`:''),_scSalt?'amber':undefined);
   }
   _tlMasivaCarrito=new Set();
   _tlMasivaMomento=null;
@@ -13494,6 +13500,7 @@ function openModalActividad(loteId,cliId,campoId,editId=null){
       // Rellenar datos extra
       setTimeout(()=>{
         if(a.datos){Object.entries(a.datos).forEach(([k,v])=>{const el=document.getElementById('act-'+k);if(el)el.value=v;});}
+        actRolPintar(a.rol||_scRolDe(a));
       },30);
       // Cuerpo propio de Aplicación: foto de diagnóstico (solo lectura) + productos editables + historial
       if(a.tipo==='Aplicación'){
@@ -13558,12 +13565,14 @@ function actLoteComboSelect(loteId){
   const cli=DB.clientes.find(c=>c.id===l.clienteId);
   document.getElementById('act-lote-txt').value=`${l.nombre} — ${campo?.nombre||'?'} — ${cli?.nombre||'?'}`;
   _actLoteCtx={loteId:l.id,cliId:l.clienteId,campoId:l.campoId};
+  actRolPintar();
   actLoteComboClose();
 }
 
 function onActTipoChange(){
   const tipo=document.getElementById('act-tipo').value;
-  document.getElementById('act-extra').innerHTML=ACT_EXTRA[tipo]||'';
+  document.getElementById('act-extra').innerHTML=((tipo==='Siembra'||tipo==='Cosecha')?'<div class="field" id="act-rol-wrap" style="display:none;margin-bottom:8px"><label>¿De qué cultivo del lote?</label><select id="act-rol" class="fi"></select></div>':'')+(ACT_EXTRA[tipo]||'');
+  actRolPintar();
   document.getElementById('act-apl-body').style.display=(tipo==='Aplicación')?'block':'none';
   aplEstadioAviso();
 }
@@ -13694,6 +13703,127 @@ function _actClasificaSig(obj,loteId){
   if(!hayH)return null;
   return hayMaiz?{modo:'mixta',herbs,resto}:{modo:'solo'};
 }
+// ===== Una sola siembra y una sola cosecha por CULTIVO en cada lote (o parte) y campaña =====
+// Cebada y maíz de segunda en el mismo lote tienen cada uno su siembra y su cosecha; lo que no se puede es repetir
+// la misma. Si una cosecha dura varios días se carga UN día (el promedio). El cultivo se guarda en a.rol ('1','2','cob').
+function _scAplica(loteId,camp,tipo){
+  if(tipo!=='Siembra'&&tipo!=='Cosecha')return false;
+  if(tipo==='Cosecha'&&cultivosRolDeLote(loteId,camp).some(r=>getDestinoLote(loteId,camp,r.rol)==='forraje'))return false; // forraje: cortes/rollos, sin tope
+  return true;
+}
+function _scRolesDe(loteId,camp,tipo){
+  return cultivosRolDeLote(loteId,camp).filter(r=>!esBarbecho(r.cultivo)&&(tipo==='Siembra'||r.rol!=='cob'));
+}
+function _scFechaDe(a){return a.fechaRealizacion||a.fecha||a.fechaFin||'';}
+function _scFmt(f){return f?f.slice(8,10)+'/'+f.slice(5,7)+'/'+f.slice(0,4):'sin fecha';}
+// Reparte las siembras/cosechas ya cargadas entre los cultivos del lote. Las viejas (sin cultivo elegido) se reparten por fecha.
+function _scAsignar(loteId,camp,tipo,excluirId){
+  const roles=_scRolesDe(loteId,camp,tipo),keys=roles.map(r=>r.rol);if(!keys.length)keys.push('1');
+  const mapa={};keys.forEach(k=>mapa[k]=[]);
+  const acts=(DB.actividades||[]).filter(a=>!a.borrado&&a.tipo===tipo&&a.loteId===loteId&&a.campaña===camp&&a.id!==excluirId)
+    .sort((x,y)=>_scFechaDe(x).localeCompare(_scFechaDe(y)));
+  const sin=[];
+  acts.forEach(a=>{if(a.rol&&mapa[a.rol])mapa[a.rol].push(a);else sin.push(a);});
+  sin.forEach(a=>{
+    let k=null;
+    if(mapa.cob&&tipo==='Siembra'&&_RX_COB.test(((a.datos||{}).variedad||'')+' '+(a.obs||'')))k='cob';
+    if(!k&&tipo==='Cosecha'&&keys.length>1){ // una cosecha vieja es de la 2ª solo si ya había empezado esa 2ª (siembra de 2ª anterior)
+      const sm=_scAsignar(loteId,camp,'Siembra',null).mapa['2']||[];
+      const f=_scFechaDe(a);
+      const es2=keys.includes('2')&&sm.some(x=>_scFechaDe(x)&&_scFechaDe(x)<=f)&&!mapa['2'].length;
+      const k1=keys.find(x=>x!=='2'&&x!=='cob')||keys[0];
+      k=(es2&&mapa[k1].length)?'2':k1;
+    }
+    if(!k){const cand=keys.filter(x=>x!=='cob');const c2=cand.length?cand:keys;k=c2.find(x=>!mapa[x].length)||c2[0];}
+    mapa[k].push(a);
+  });
+  return{roles,keys,mapa};
+}
+function _scRolDe(a){
+  if(!a||!_scAplica(a.loteId,a.campaña,a.tipo))return '';
+  const r=_scAsignar(a.loteId,a.campaña,a.tipo,null);
+  return r.keys.find(k=>r.mapa[k].some(x=>x.id===a.id))||'';
+}
+function _scNombreRol(loteId,camp,tipo,k){
+  const r=_scRolesDe(loteId,camp,tipo).find(x=>x.rol===k);
+  return r?r.cultivo+' ('+ROL_LABEL[k]+')':'';
+}
+// Devuelve la actividad existente que se repetiría con la que se quiere guardar (o null)
+function scChequear(obj){
+  if(!obj||!obj.loteId||!_scAplica(obj.loteId,obj.campaña,obj.tipo))return null;
+  const r=_scAsignar(obj.loteId,obj.campaña,obj.tipo,obj.id);
+  let k=obj.rol&&r.mapa[obj.rol]?obj.rol:null;
+  if(!k){
+    const cand=r.keys.filter(x=>x!=='cob'||obj.tipo==='Siembra');
+    k=cand.find(x=>!r.mapa[x].length);
+    if(!k)k=cand[0]||r.keys[0];
+  }
+  const ex=r.mapa[k]||[];
+  if(!ex.length){obj._rolAuto=k;return null;}
+  return{existente:ex[0],rol:k,nombre:_scNombreRol(obj.loteId,obj.campaña,obj.tipo,k)};
+}
+// Siembra de 2ª ya realizada: exige la cosecha de 1ª realizada y con fecha igual o anterior
+function scSegundaBloqueo(obj){
+  if(obj.tipo!=='Siembra'||(obj.rol||obj._rolAuto)!=='2'||!obj.fechaRealizacion)return null;
+  if(!_scAplica(obj.loteId,obj.campaña,'Cosecha'))return null;
+  const rs=_scRolesDe(obj.loteId,obj.campaña,'Cosecha');if(!rs.some(r=>r.rol==='1'))return null;
+  const cos=(_scAsignar(obj.loteId,obj.campaña,'Cosecha',null).mapa['1']||[]).filter(a=>a.fechaRealizacion).sort((x,y)=>y.fechaRealizacion.localeCompare(x.fechaRealizacion));
+  const c1=_scNombreRol(obj.loteId,obj.campaña,'Cosecha','1');
+  if(!cos.length)return{msg:'No podés cargar la siembra de 2ª como realizada: todavía no está cargada la cosecha de '+c1+' en este lote. Cargá primero esa cosecha (o dejá la siembra de 2ª como programada, sin fecha de realización).',btn:'Cargar la cosecha ahora'};
+  if(obj.fechaRealizacion<cos[0].fechaRealizacion)return{msg:'La siembra de 2ª ('+_scFmt(obj.fechaRealizacion)+') no puede ser antes de la cosecha de '+c1+' ('+_scFmt(cos[0].fechaRealizacion)+'). Corregí una de las dos fechas.',btn:'Abrir la cosecha'};
+  return null;
+}
+function scAvisarSegunda(obj,b){
+  confirmarAccion(b.msg,()=>{
+    const l=_findLote(x=>x.id===obj.loteId);closeModal('modal-actividad');
+    const ex=(_scAsignar(obj.loteId,obj.campaña,'Cosecha',null).mapa['1']||[])[0];
+    if(ex){openModalActividad(null,null,null,ex.id);return;}
+    openModalActividad(obj.loteId,l?l.clienteId:null,l?l.campoId:null);
+    setTimeout(()=>{const t=document.getElementById('act-tipo');if(t){t.value='Cosecha';onActTipoChange();const c=document.getElementById('act-camp');if(c)c.value=obj.campaña;actRolPintar('1');}},80);
+  },b.btn);
+}
+function scAvisarRepetida(obj,dup){
+  const f=_scFmt(_scFechaDe(dup.existente));
+  const msg='Ya hay una '+obj.tipo.toLowerCase()+(dup.nombre?' de '+dup.nombre:'')+' en este lote ('+f+'). Un lote tiene una sola '+obj.tipo.toLowerCase()+' por cultivo en cada campaña: si dura varios días, cargá un solo día (el promedio). Si es OTRO cultivo (ej. maíz de segunda), primero cargalo en Campañas como cultivo de 2ª. ¿Querés abrir la que ya está para corregirla?';
+  confirmarAccion(msg,()=>{closeModal('modal-actividad');openModalActividad(null,null,null,dup.existente.id);},'Abrir la existente');
+}
+function actRolPintar(pref){
+  const sel=document.getElementById('act-rol'),w=document.getElementById('act-rol-wrap');if(!sel||!w)return;
+  const tipo=document.getElementById('act-tipo')?.value;
+  const ed=_editActId?DB.actividades.find(x=>x.id===_editActId):null;
+  const lid=document.getElementById('act-lote-id')?.value||(typeof _actLoteCtx!=='undefined'&&_actLoteCtx?_actLoteCtx.loteId:'')||(ed?ed.loteId:'')||'';
+  const camp=document.getElementById('act-camp')?.value||getCampanaActiva();
+  if(!lid||!_scAplica(lid,camp,tipo)){w.style.display='none';sel.innerHTML='';return;}
+  const roles=_scRolesDe(lid,camp,tipo);
+  if(!roles.length){w.style.display='none';sel.innerHTML='';return;}
+  const asg=_scAsignar(lid,camp,tipo,_editActId);
+  const prev=pref||sel.value;
+  sel.innerHTML=roles.map(r=>{const oc=(asg.mapa[r.rol]||[]).length;return '<option value="'+r.rol+'">'+hEsc(r.cultivo)+' ('+ROL_LABEL[r.rol]+')'+(oc?' — ya tiene '+tipo.toLowerCase():'')+'</option>';}).join('');
+  const libre=roles.find(r=>!(asg.mapa[r.rol]||[]).length);
+  sel.value=roles.some(r=>r.rol===prev)?prev:(libre||roles[0]).rol;
+  w.style.display='';
+}
+// Repetidas ya cargadas: para "Para revisar"
+function scDuplicados(){
+  const vis=new Set(),out=[];
+  (DB.actividades||[]).forEach(a=>{
+    if(a.borrado||(a.tipo!=='Siembra'&&a.tipo!=='Cosecha')||!a.loteId)return;
+    const key=a.loteId+'|'+a.campaña+'|'+a.tipo;if(vis.has(key))return;vis.add(key);
+    if(!_scAplica(a.loteId,a.campaña,a.tipo))return;
+    const r=_scAsignar(a.loteId,a.campaña,a.tipo,null);
+    r.keys.forEach(k=>{if(r.mapa[k].length>1)out.push({loteId:a.loteId,camp:a.campaña,tipo:a.tipo,rol:k,nombre:_scNombreRol(a.loteId,a.campaña,a.tipo,k),acts:r.mapa[k]});});
+  });
+  return out;
+}
+function scDejarSola(keepId,rmIds){
+  const rm=new Set(String(rmIds).split(',').filter(Boolean));let n=0;
+  (DB.actividades||[]).forEach(a=>{if(rm.has(a.id)&&a.id!==keepId&&!a.borrado){a.borrado=true;a.fechaBorrado=hoyLocal();a.borradoTs=Date.now();a._m=Date.now();n++;}});
+  const k=(DB.actividades||[]).find(a=>a.id===keepId);
+  if(k&&!k.rol){const rr=_scRolDe(k);if(rr){k.rol=rr;k._m=Date.now();}}
+  save();mostrarSnackbar('✅ Quedó una sola. Las '+n+' repetida(s) están en la Papelera 30 días');
+  try{refrescarVistasActividad();}catch(e){}
+  try{renderRevisar();actualizarBadgeRevisar();}catch(e){}
+}
 function saveActividad(){
   const tipo=document.getElementById('act-tipo').value;
   if(!tipo){alert('Seleccioná el tipo de actividad');return;}
@@ -13763,6 +13893,7 @@ function saveActividad(){
     mejoraId:document.getElementById('act-mejora-id')?.value||null,
     mejoraProgramada:!!document.getElementById('act-mejora-id')?.value,
     relevId:relevIdPrevio||null,
+    rol:((tipo==='Siembra'||tipo==='Cosecha')&&document.getElementById('act-rol')?.value)||(existente&&existente.rol)||undefined,
     createdAt:existente?existente.createdAt:Date.now(),
     corto:existente?(existente.corto||nextActCodigo()):nextActCodigo()
   };
@@ -13826,11 +13957,20 @@ function saveActividad(){
   const esMultiAct=!_editActId&&Array.isArray(_actMultiLotes)&&_actMultiLotes.length>1;
   let creadasMulti=0;
   if(window._actNuevoMomento&&!_editActId)obj.momento=window._actNuevoMomento;
+  if(!esMultiAct&&(tipo==='Siembra'||tipo==='Cosecha')){
+    const dup=scChequear(obj);
+    if(dup){scAvisarRepetida(obj,dup);return;}
+    {const bq=scSegundaBloqueo(obj);if(bq){scAvisarSegunda(obj,bq);return;}}
+    if(!obj.rol&&obj._rolAuto)obj.rol=obj._rolAuto;
+    delete obj._rolAuto;
+  }
+  let _scSaltadas=0;
   if(esMultiAct){
     // Una copia completa e independiente por cada lote (cada una con SU
     // cliente/campo/lote y SU propio código), sin relevamiento de origen.
     _actMultiLotes.forEach(lid=>{
       const l=_findLote(x=>x.id===lid);if(!l)return;
+      if(tipo==='Siembra'||tipo==='Cosecha'){const _t={...obj,id:uid(),loteId:l.id,campaña:obj.campaña,rol:undefined};if(scChequear(_t)||scSegundaBloqueo({..._t,fechaRealizacion:obj.fechaRealizacion})){_scSaltadas++;return;}obj.rol=undefined;}
       const copia={...obj,campaña:(_sigCamp&&_sigModo==='solo'&&_sigLotes.includes(l.id))?_sigCamp:obj.campaña,id:uid(),loteId:l.id,clienteId:l.clienteId,campoId:l.campoId,datos:{...(obj.datos||{})},corto:nextActCodigo()};
       if(tipo==='Aplicación'){
         copia.productos=((_sigModo==='mixta'&&_sigLotes.includes(l.id))?_sigPartes.resto:(obj.productos||[])).map(p=>({...p}));
@@ -13856,7 +13996,7 @@ function saveActividad(){
   save();closeModal('modal-actividad');
   {const sp=(tipo==='Aplicación'&&window._aplSinPrecio)||[];window._aplSinPrecio=null;
   if(sp.length)mostrarSnackbar('⚠️ Guardada, pero sin precio: '+sp.join(', ')+'. Cargá el precio en Productos o el costo no cuenta.','amber');
-  else mostrarSnackbar(esMultiAct?`✅ Actividad "${tipo}" creada en ${creadasMulti} lotes`:'✅ Actividad guardada');}
+  else mostrarSnackbar(esMultiAct?`✅ Actividad "${tipo}" creada en ${creadasMulti} lotes`+(_scSaltadas?` — ${_scSaltadas} lote(s) ya tenían esa ${tipo.toLowerCase()} y no se repitió`:''):'✅ Actividad guardada');}
   if(document.getElementById('lote-detail-content')&&_actLoteCtx){const _c=(typeof _loteDetailCtx!=='undefined'&&_loteDetailCtx)?_loteDetailCtx:{loteId:loteBaseId(_actLoteCtx.loteId),cliId:_actLoteCtx.cliId,campoId:_actLoteCtx.campoId};renderLoteDetail(_c.loteId,_c.cliId,_c.campoId);}
   if(document.getElementById('act-m-body'))renderActividadesMaster();
   if(document.getElementById('plan-body'))renderPlanificacion();
@@ -14025,6 +14165,7 @@ function vDuplicar(kind,id){
 }
 function duplicarActividad(id){
   const a=DB.actividades.find(x=>x.id===id);if(!a)return;
+  if(a.tipo==='Siembra'||a.tipo==='Cosecha'){mostrarSnackbar('Un lote tiene una sola '+a.tipo.toLowerCase()+' por cultivo: no se duplica. Si es otro cultivo, cargala nueva.','amber');return;}
   const copia={...a,id:uid(),estado:'Pendiente',fechaRealizacion:null,relevId:null,createdAt:Date.now(),corto:nextActCodigo(),datos:{...(a.datos||{})}};
   DB.actividades.push(copia);
   save();
