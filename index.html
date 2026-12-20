@@ -454,7 +454,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v308</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v309</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -17567,6 +17567,13 @@ function sitLote(l,camp){
 const SIT_ICO={pie:'🌱',por:'⏳',barb:'🟫',sin:'❔'};
 const SIT_LBL={pie:'🌱 En pie',por:'⏳ Por sembrar',barb:'🟫 Barbecho / sin cultivo',sin:'❔ Sin cultivo asignado'};
 const SIT_COL={pie:'var(--green,#2e7d32)',por:'var(--amber,#b26a00)',barb:'var(--text2,#6b5b3e)',sin:'var(--red,#c62828)'};
+function sitResumen(g){
+  if(!g||!g.sit)return'';
+  const N={pie:'en pie',por:'por sembrar',barb:'cosechado / barbecho',sin:'sin cultivo'};
+  const a=['pie','por','barb','sin'].filter(k=>g.sit[k]).map(k=>`<span style="color:${SIT_COL[k]};font-weight:600">${SIT_ICO[k]} ${g.sit[k]} ${N[k]}</span>`).join(' · ');
+  const px=Object.keys(g.prx||{}).sort((x,y)=>g.prx[y]-g.prx[x]).map(k=>k+(g.prx[k]>1?' ×'+g.prx[k]:'')).join(', ');
+  return `<small style="display:block;font-weight:400;white-space:normal">${a}</small>${px?`<small class="muted" style="display:block;font-weight:400;white-space:normal">➜ ${hEsc(g.sig||'')}: ${hEsc(px)}</small>`:''}`;
+}
 function sitHtml(x){return `<span style="color:${SIT_COL[x.cat]};font-weight:600">${SIT_ICO[x.cat]} ${hEsc(x.txt)}</span> <span class="muted">➜ ${hEsc(x.sigC)}: ${hEsc(x.prox)}</span>`;}
 function vmTabla(cfg){
   const out=document.getElementById(cfg.outId);if(!out)return;
@@ -17612,6 +17619,7 @@ function vmTabla(cfg){
   const acum=(g,key,f)=>{
     const o=g[key]=g[key]||{n:0,ha:0,cnt:{},ids:[]};
     o.n++;o.ha+=(+f.l.ha||0);o.ids.push(f.l.id);
+    {const x=sitDe(f);o.sit=o.sit||{};o.sit[x.cat]=(o.sit[x.cat]||0)+1;o.prx=o.prx||{};o.prx[x.prox]=(o.prx[x.prox]||0)+1;o.sig=x.sigC;}
     f.items.forEach(x=>{o.cnt[x.b]=(o.cnt[x.b]||0)+1;(o.its=o.its||[]).push({x,ln:f.l.nombre});});
   };
   filas.forEach(f=>{lv.forEach((c,i)=>acum(G[i],path(f,i).join('|'),f));});
@@ -17654,7 +17662,7 @@ function vmTabla(cfg){
         last[i]=pj;
         const g=G[i][pj];
         if(i===0&&h.includes('<tbody>')&&h.split('<tbody>')[1].length>0)h+=`<tr class="vsp"><td colspan="${vis.length+2}"></td></tr>`;
-        h+=`<tr class="vg${i+1}" style="--hk:${HK}" onclick="vvColap('${qk(key)}')"><td onclick="event.stopPropagation()"><input type="checkbox" ${checkTodos(g.ids)?'checked':''} onchange="vvSelGrupo('${qk(key)}',this.checked)"></td><td style="padding-left:${i*18}px">${col?'▸':'▾'} ${hEsc(pth[i])}<small class="muted" style="display:block;font-weight:400">${g.n} lote${g.n>1?'s':''} · ${Math.round(g.ha*10)/10} ha</small></td>${numCells(g.cnt,g,col)}</tr>`;
+        h+=`<tr class="vg${i+1}" style="--hk:${HK}" onclick="vvColap('${qk(key)}')"><td onclick="event.stopPropagation()"><input type="checkbox" ${checkTodos(g.ids)?'checked':''} onchange="vvSelGrupo('${qk(key)}',this.checked)"></td><td style="padding-left:${i*18}px">${col?'▸':'▾'} ${hEsc(pth[i])}<small class="muted" style="display:block;font-weight:400">${g.n} lote${g.n>1?'s':''} · ${Math.round(g.ha*10)/10} ha</small>${sitResumen(g)}</td>${numCells(g.cnt,g,col)}</tr>`;
       }
       if(col)oculto=true;
     }
