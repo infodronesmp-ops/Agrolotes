@@ -410,6 +410,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 .vtbl tr.vg1 td:first-child{border-left:6px solid hsl(var(--hk,0),50%,42%);}
 .vtbl tr.vg2 td{background:hsla(var(--hk,0),40%,50%,.09);font-weight:500;cursor:pointer;font-size:11.5px;}
 .vtbl tr.vg2 td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.55);}
+.hcorte{margin:10px 0 10px 18px;padding:6px 10px;border-top:2px dashed var(--text3,#999);border-bottom:2px dashed var(--text3,#999);font-size:12px;color:var(--text2,#555);background:var(--bg2);border-radius:6px}
 .vchip.vghost{background:transparent!important;border:1.5px dashed var(--text3,#9a9a9a);border-left:1.5px dashed var(--text3,#9a9a9a)!important;color:var(--text2,#666);font-style:italic;cursor:pointer}
 .vchip.vghost:hover{background:var(--bg2)!important}
 #vrad-out .vtbl input[type=checkbox]{display:none}
@@ -454,7 +455,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v309</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v312</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -3365,20 +3366,35 @@ function revAplicarMasivo(){
   mostrarSnackbar(`✅ Se actualizaron ${n}`,'blue');
 }
 function revNoHizoSel(){
-  const ks=[..._revSel].filter(k=>k[0]==='F');let n=0;
+  const ks=[..._revSel].filter(k=>k[0]==='F');let n=0,cc=0;
   ks.forEach(key=>{
     const f=_obligCache.find(x=>'F:'+x.lote.id+'|'+x.k===key);if(!f)return;
     const l=_findLote(x=>x.id===f.lote.id);if(!l)return;
-    l.noHizo=Object.assign({},l.noHizo||{},{[f.camp+'|'+f.k]:true});n++;
+    l.noHizo=Object.assign({},l.noHizo||{},{[f.camp+'|'+f.k]:true});n++;cc+=_noHizoCosecha(l,f);
   });
-  save();_revSel.clear();renderRevisar();mostrarSnackbar(`Anotado: ${n} marcadas como "no se hizo"`,'blue');
+  save();_revSel.clear();renderRevisar();mostrarSnackbar(`Anotado: ${n} marcadas como "no se hizo"`+(cc?` · ${cc} cosecha(s) quedan como "sin cosecha" y cierran la campaña`:''),'blue');
+}
+// "No se hizo" una cosecha = el cultivo se sembró y no se cosechó: queda cargada como cosecha realizada "sin cosecha",
+// así la campaña del lote se cierra igual (si no, quedaría abierta para siempre)
+function _noHizoCosecha(l,f){
+  if(!f||f.tipo!=='Cosecha')return 0;
+  const idx=f.k==='cosecha'?0:(parseInt(String(f.k).slice(7),10)||1)-1;
+  const roles=cultivosRolDeLote(l.id,f.camp).filter(r=>r.rol!=='cob'&&!esBarbecho(r.cultivo));
+  const r=roles[idx]||roles[0];if(!r)return 0;
+  const hoy=hoyLocal(),fecha=(f.plazo&&f.plazo<=hoy)?f.plazo:hoy;
+  const ya=(DB.actividades||[]).some(a=>!a.borrado&&a.tipo==='Cosecha'&&a.loteId===l.id&&a.campaña===f.camp&&a.rol===r.rol);
+  if(ya)return 0;
+  DB.actividades.push({id:uid(),tipo:'Cosecha',loteId:l.id,clienteId:l.clienteId,campoId:l.campoId,fecha,fechaFin:null,campaña:f.camp,obs:'Marcada como "no se hizo" desde Para revisar: sin cosecha',responsable:'',datos:{variedad:r.cultivo,perdida:'Sin cosecha: no se cosechó'},estado:calcularEstadoActividad(fecha),fechaRealizacion:fecha,rol:r.rol,createdAt:Date.now(),corto:nextActCodigo(),_m:Date.now()});
+  return 1;
 }
 function obligNoHizo(i){
   const f=_obligCache[i];if(!f)return;
   const l=_findLote(x=>x.id===f.lote.id);if(!l)return;
+  if(f.tipo==='Cosecha'&&!confirm('¿'+f.cultivo+' en '+l.nombre+' se sembró y NO se cosechó (granizo, helada, sequía…)?\n\nAceptar = queda como "sin cosecha" y la campaña de este lote se cierra ('+_scFmt(f.plazo&&f.plazo<=hoyLocal()?f.plazo:hoyLocal())+').\nCancelar = no hago nada.'))return;
   l.noHizo=Object.assign({},l.noHizo||{},{[f.camp+'|'+f.k]:true});
+  const cc=_noHizoCosecha(l,f);
   save();renderRevisar();
-  mostrarSnackbar(`Anotado: "${f.txt}" no se hizo en ${l.nombre}`,'blue');
+  mostrarSnackbar(`Anotado: "${f.txt}" no se hizo en ${l.nombre}`+(cc?' — campaña cerrada sin cosecha':''),'blue');
 }
 function cicloAlertas(){
   const camp=getCampanaActiva();if(!camp)return[];const out=[];
@@ -6776,6 +6792,35 @@ function loteCampanaSugerida(lote,ym){
     prevCierre=cierre; // ya cerró para este lote — pasa a evaluar la siguiente
   }
   return{campana:elegido||camps[0],motivo};
+}
+// Campaña de un lote en un DÍA concreto: cada campaña manda hasta la última cosecha real del lote (todos sus cultivos);
+// si hay 2ª cargada pero sin cosechar, la campaña sigue abierta. Lo posterior a ese cierre es de la campaña siguiente.
+function loteCampEnFecha(loteId,fecha){
+  const porAnio={};
+  (DB.campanas||[]).forEach(c=>{const y=(aniosDeCampana(c)||[])[0];if(!y)return;const tiene=cultivosRolDeLote(loteId,c).length>0;if(!porAnio[y]||(tiene&&!porAnio[y].tiene))porAnio[y]={c,tiene};}); // dos nombres para el mismo año (2025/26 y 2025/2026): uno solo
+  const camps=Object.keys(porAnio).sort().map(y=>porAnio[y].c);
+  if(!camps.length||!fecha)return null;
+  let prevCierre=null,elegido=null,cerrada=false;
+  for(let i=0;i<camps.length;i++){
+    const camp=camps[i],nom=aniosDeCampana(camp)[0]+'-07-01';
+    const ini=(prevCierre&&prevCierre>=nom)?_diaSiguiente(prevCierre):nom;
+    if(fecha<ini)break;
+    let cierre=fechaCierreCampanaLote(loteId,camp);
+    if(!cierre&&!cultivosRolDeLote(loteId,camp).filter(r=>r.rol!=='cob'&&!esBarbecho(r.cultivo)).length)cierre=aniosDeCampana(camp)[1]+'-06-30';
+    elegido=camp;cerrada=false;
+    if(!cierre||fecha<=cierre)return camp;
+    prevCierre=cierre;cerrada=true;
+  }
+  return(cerrada&&elegido)?(_sitSigCamp(elegido)||elegido):(elegido||null);
+}
+// Si la fecha de una actividad nueva ya cae después del cierre de la campaña elegida, devuelve la campaña que corresponde
+function actCampPorFecha(obj,loteId){
+  if(!obj||obj.tipo==='Relevamiento'||!obj.campaña)return null;
+  const f=obj.fechaRealizacion||obj.fecha||obj.fechaFin;if(!f)return null;
+  let c=null;try{c=loteCampEnFecha(loteId,f);}catch(e){}
+  if(!c||c===obj.campaña)return null;
+  const a=aniosDeCampana(c),b=aniosDeCampana(obj.campaña);
+  return(a&&b&&a[0]>b[0])?c:null;
 }
 function loteCampanaEnMes(lote,ym){return loteCampanaSugerida(lote,ym).campana;}
 function setCultivoDeLote(loteId,camp,cultivo,cultivo2){
@@ -10918,7 +10963,7 @@ function saveRelev(){
       tiposCreados.push('un relevamiento de seguimiento');
     } else {
       const datos={};
-      ['variedad','densidad','rendimiento','labor','fprod','fdosis'].forEach(k=>{
+      ['variedad','densidad','rendimiento','perdida','labor','fprod','fdosis'].forEach(k=>{
         const el=document.getElementById(`r-act-extra-${idx}-${k}`);if(el&&el.value.trim())datos[k]=el.value.trim();
       });
       const fechaA=document.getElementById('r-act-fecha-'+idx)?.value||null;
@@ -12955,7 +13000,7 @@ function tlGuardarActividadMasiva(){
     mostrarSnackbar(`✅ ${count} relevamiento(s) programado(s)`);
   } else {
     const datos={};
-    ['variedad','densidad','rendimiento','labor','fprod','fdosis'].forEach(k=>{
+    ['variedad','densidad','rendimiento','perdida','labor','fprod','fdosis'].forEach(k=>{
       const el=document.getElementById('act-'+k);if(el&&el.value.trim())datos[k]=el.value.trim();
     });
     let _scSalt=0;
@@ -13334,7 +13379,7 @@ const ACT_TIPO_LETRA={
 // Campos extra según tipo
 const ACT_EXTRA={
   'Siembra':'<div class="fg"><div class="field"><label>Cultivo / Variedad</label><input type="text" id="act-variedad" class="fi" placeholder="Ej: Soja DM 5.0i"></div><div class="field"><label>Densidad (kg/ha o pl/ha)</label><input type="text" id="act-densidad" class="fi" placeholder="Ej: 60 kg/ha"></div></div>',
-  'Cosecha':'<div class="fg"><div class="field"><label>Cultivo</label><input type="text" id="act-variedad" class="fi" placeholder="Ej: Soja"></div><div class="field"><label>Rendimiento (qq/ha o tn/ha)</label><input type="text" id="act-rendimiento" class="fi" placeholder="Ej: 32 qq/ha"></div></div>',
+  'Cosecha':'<div class="fg"><div class="field"><label>Cultivo</label><input type="text" id="act-variedad" class="fi" placeholder="Ej: Soja"></div><div class="field"><label>Rendimiento (qq/ha o tn/ha)</label><input type="text" id="act-rendimiento" class="fi" placeholder="Ej: 32 qq/ha"></div></div><div class="field"><label>¿Se cosechó?</label><select id="act-perdida" class="fi"><option value="">Sí, se cosechó</option><option value="Sin cosecha: granizo">❌ No — pérdida total por granizo (piedra)</option><option value="Sin cosecha: helada">❌ No — pérdida total por helada</option><option value="Sin cosecha: sequía">❌ No — pérdida total por sequía</option><option value="Sin cosecha: inundación">❌ No — pérdida total por inundación</option><option value="Sin cosecha: otra causa">❌ No — pérdida total, otra causa</option></select><div class="muted" style="font-size:11px;margin-top:2px">Si lo sembraste y no lo cosechás: elegí el motivo y poné la fecha de realización (el día que lo diste por perdido). Así la campaña de este lote se cierra igual.</div></div>',
   'Laboreo mecánico':'<div class="fg"><div class="field"><label>Implemento / Labor</label><input type="text" id="act-labor" class="fi" placeholder="Ej: Subsolado, disco, cincel..."></div></div>',
   'Fertilización':'<div class="fg"><div class="field"><label>Producto</label><input type="text" id="act-fprod" class="fi" placeholder="Ej: Urea 46%"></div><div class="field"><label>Dosis</label><input type="text" id="act-fdosis" class="fi" placeholder="Ej: 100 kg/ha"></div></div>',
 };
@@ -13946,10 +13991,11 @@ function saveActividad(){
   }
   // Recolectar datos extra
   const datos={};
-  ['variedad','densidad','rendimiento','labor','fprod','fdosis'].forEach(k=>{
+  ['variedad','densidad','rendimiento','perdida','labor','fprod','fdosis'].forEach(k=>{
     const el=document.getElementById('act-'+k);if(el&&el.value.trim())datos[k]=el.value.trim();
   });
   const fechaRealizacion=document.getElementById('act-fecha-real')?.value||null;
+  if(tipo==='Cosecha'&&datos.perdida&&!fechaRealizacion){alert('Para dar el cultivo por perdido poné la fecha de realización (el día que lo diste por perdido): sin esa fecha la campaña de este lote no se cierra.');return;}
   const estado=calcularEstadoActividad(fechaRealizacion);
   const fechaFin=document.getElementById('act-fecha-fin')?.value||'';
   {const fIniV=document.getElementById('act-fecha')?.value||'';if(estado==='Pendiente'&&fIniV&&fechaFin&&fIniV>fechaFin){alert('La fecha de inicio no puede ser posterior a la fecha límite');return;}}
@@ -14032,12 +14078,33 @@ function saveActividad(){
       }
     }
   }
+  // ¿La fecha ya es posterior al cierre de la campaña elegida (cosecha de todos los cultivos del lote)? → campaña que viene
+  const _pcMap={};
+  if(!_editActId&&!_sigCamp){
+    const lq=(Array.isArray(_actMultiLotes)&&_actMultiLotes.length>1)?_actMultiLotes:[obj.loteId];
+    lq.forEach(lid=>{const c=actCampPorFecha(obj,lid);if(c)_pcMap[lid]=c;});
+    const ids=Object.keys(_pcMap);
+    if(ids.length){
+      const nx=_pcMap[ids[0]],nom=ids.slice(0,5).map(i=>(_findLote(y=>y.id===i)||{}).nombre||'?').join(', ')+(ids.length>5?' y '+(ids.length-5)+' más':'');
+      const f=obj.fechaRealizacion||obj.fecha||obj.fechaFin;
+      const ok=confirm((lq.length>1?ids.length+' de '+lq.length+' lotes ('+nom+') ya terminaron la campaña '+obj.campaña+' (cosecharon todo antes del '+_scFmt(f)+').':'Este lote ya terminó la campaña '+obj.campaña+': el cultivo ya está cosechado y no queda nada por sembrar de segunda antes del '+_scFmt(f)+'.')+'\n\n'+(obj.tipo==='Cosecha'?'':'Esta actividad ('+obj.tipo+') corresponde a la CAMPAÑA QUE VIENE ('+nx+').\n\n')+'Aceptar = la cargo en '+nx+'.\nCancelar = la dejo en '+obj.campaña+'.');
+      if(!ok)ids.forEach(i=>delete _pcMap[i]);
+      else if(lq.length===1)obj.campaña=nx;
+    }
+  }
   respRegistrar(obj.responsable);
   const esMultiAct=!_editActId&&Array.isArray(_actMultiLotes)&&_actMultiLotes.length>1;
   let creadasMulti=0;
   if(window._actNuevoMomento&&!_editActId)obj.momento=window._actNuevoMomento;
   if(!esMultiAct&&(tipo==='Siembra'||tipo==='Cosecha')){
-    const dup=scChequear(obj);
+    let dup=scChequear(obj);
+    if(dup&&obj.tipo==='Siembra'&&obj.fechaRealizacion&&dup.rol==='1'&&!_scRolesDe(obj.loteId,obj.campaña,'Siembra').some(r=>r.rol==='2')){
+      const c1=(_scAsignar(obj.loteId,obj.campaña,'Cosecha',null).mapa['1']||[]).filter(a=>a.fechaRealizacion&&a.fechaRealizacion<=obj.fechaRealizacion)[0];
+      const nx=_sitSigCamp(obj.campaña);
+      if(c1&&nx&&confirm('La cosecha de '+_scNombreRol(obj.loteId,obj.campaña,'Cosecha','1')+' ya está cargada ('+_scFmt(c1.fechaRealizacion)+') y este lote no tiene un cultivo de 2ª cargado.\n\n¿Esta siembra es de la CAMPAÑA QUE VIENE ('+nx+')?\n\nAceptar = pasa a la campaña '+nx+' (después definí el cultivo de esa campaña en el lote).\nCancelar = no la paso (si es una 2ª, primero cargá el cultivo de 2ª en el lote).')){
+        obj.campaña=nx;obj.rol='';delete obj._rolAuto;dup=scChequear(obj);window._sigAvisoCult=obj.loteId+'|'+nx;
+      }
+    }
     if(dup){scAvisarRepetida(obj,dup);return;}
     {const bq=scSegundaBloqueo(obj);if(bq){scAvisarSegunda(obj,bq);return;}}
     if(!obj.rol&&obj._rolAuto)obj.rol=obj._rolAuto;
@@ -14049,8 +14116,8 @@ function saveActividad(){
     // cliente/campo/lote y SU propio código), sin relevamiento de origen.
     _actMultiLotes.forEach(lid=>{
       const l=_findLote(x=>x.id===lid);if(!l)return;
-      if(tipo==='Siembra'||tipo==='Cosecha'){const _t={...obj,id:uid(),loteId:l.id,campaña:obj.campaña,rol:undefined};if(scChequear(_t)||scSegundaBloqueo({..._t,fechaRealizacion:obj.fechaRealizacion})){_scSaltadas++;return;}obj.rol=undefined;}
-      const copia={...obj,campaña:(_sigCamp&&_sigModo==='solo'&&_sigLotes.includes(l.id))?_sigCamp:obj.campaña,id:uid(),loteId:l.id,clienteId:l.clienteId,campoId:l.campoId,datos:{...(obj.datos||{})},corto:nextActCodigo()};
+      if(tipo==='Siembra'||tipo==='Cosecha'){const _t={...obj,id:uid(),loteId:l.id,campaña:_pcMap[l.id]||obj.campaña,rol:undefined};if(scChequear(_t)||scSegundaBloqueo({..._t,fechaRealizacion:obj.fechaRealizacion})){_scSaltadas++;return;}obj.rol=undefined;}
+      const copia={...obj,campaña:(_sigCamp&&_sigModo==='solo'&&_sigLotes.includes(l.id))?_sigCamp:(_pcMap[l.id]||obj.campaña),id:uid(),loteId:l.id,clienteId:l.clienteId,campoId:l.campoId,datos:{...(obj.datos||{})},corto:nextActCodigo()};
       if(tipo==='Aplicación'){
         copia.productos=((_sigModo==='mixta'&&_sigLotes.includes(l.id))?_sigPartes.resto:(obj.productos||[])).map(p=>({...p}));
         copia.diagnostico=(obj.diagnostico||[]).map(m=>({...m}));
@@ -15392,6 +15459,36 @@ function renderActItem(item,loteIdPpal,cliId,campoId){
   </div>`;
 }
 
+// Cortes del historial: en cada cosecha realizada, una línea punteada que dice qué viene después (la 2ª del mismo año o la campaña que viene)
+function histCortes(loteId){
+  const fam=famIdsLote(loteId),out=[],vis=new Set();
+  (DB.actividades||[]).filter(a=>!a.borrado&&a.tipo==='Cosecha'&&a.fechaRealizacion&&fam.has(a.loteId)).forEach(a=>{
+    const camp=a.campaña;let rol='1';
+    try{rol=_scRolDe(a)||a.rol||'1';}catch(e){}
+    const roles=cultivosRolDeLote(a.loteId,camp),r0=roles.find(r=>r.rol===rol),r2=roles.find(r=>r.rol==='2');
+    const nom=r0?baseCultivo(r0.cultivo)+(rol==='2'?' (2ª)':rol==='1'&&r2?' (1ª)':''):'';
+    let sig;
+    if(rol==='1'&&r2)sig={t:'2',txt:'🌱 Cultivo de 2ª: <strong>'+hEsc(baseCultivo(r2.cultivo))+'</strong> · campaña '+hEsc(camp)};
+    else{const nx=_sitSigCamp(camp),cn=nx?getCultivoDeLote(a.loteId,nx):'';sig={t:'c',txt:'➜ <strong>Campaña que viene '+hEsc(_sitCorta(nx))+'</strong>'+(cn?' · '+hEsc(cn):' · cultivo sin definir')};}
+    const k=a.fechaRealizacion+'|'+nom+'|'+sig.t;if(vis.has(k))return;vis.add(k);
+    out.push({fecha:a.fechaRealizacion,html:'<strong>'+((a.datos||{}).perdida?'❌ '+hEsc((a.datos||{}).perdida)+' — ':'Cosecha')+(nom?(((a.datos||{}).perdida)?'':' de ')+hEsc(nom):'')+'</strong> · '+_scFmt(a.fechaRealizacion)+' &nbsp;—&nbsp; lo que está ARRIBA de esta línea ya es: '+sig.txt});
+  });
+  return out.sort((x,y)=>y.fecha.localeCompare(x.fecha));
+}
+function histConCortes(items,loteId,cliId,campoId){
+  let cuts=[];try{cuts=histCortes(loteId);}catch(e){}
+  const res=[];let ci=cuts.length?0:-1;
+  const rest=cuts.slice();
+  items.forEach(i=>{
+    if(i._grupo===2){
+      const f=i._ordenKey||'';
+      while(rest.length&&f<=rest[0].fecha){const c=rest.shift();res.push('<div class="hcorte" title="Corte entre cultivos: se calcula con las cosechas cargadas">'+c.html+'</div>');}
+    }
+    res.push(renderActItem(i,loteId,cliId,campoId));
+  });
+  rest.forEach(c=>res.push('<div class="hcorte">'+c.html+'</div>'));
+  return res.join('');
+}
 // ══ VISTA DE LOTE ══
 function renderLoteDetail(loteId,cliId,campoId){
   _loteDetailCtx={loteId,cliId,campoId};
@@ -15568,7 +15665,7 @@ function renderLoteDetail(loteId,cliId,campoId){
       <div class="cb">
         ${filtrosHTML}
         ${items.length
-          ?`<div class="act-timeline">${items.map(i=>renderActItem(i,loteId,cliId,campoId)).join('')}</div>`
+          ?`<div class="act-timeline">${histConCortes(items,loteId,cliId,campoId)}</div>`
           :'<div class="empty"><div class="empty-icon">📅</div><div class="empty-t">Sin actividades registradas</div><div class="empty-s">Usá "+ Actividad" para empezar</div></div>'}
         ${eliminadosHTML}
       </div>
