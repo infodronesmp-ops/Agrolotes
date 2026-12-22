@@ -459,7 +459,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v322</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v323</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1008,7 +1008,8 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
           <div class="ms-drop" id="ms-drop-rot-f-lote" style="display:none;position:absolute;top:calc(100% + 2px);left:0;z-index:50;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:6px;max-height:220px;overflow:auto;min-width:180px;box-shadow:0 4px 12px rgba(0,0,0,.15)"></div>
         </div>
         <button class="btn bs bsm" onclick="clearFiltrosRot()">Limpiar</button>
-        <button class="btn bp bsm mla" onclick="openModalCampana()">+ Nueva campaña</button>
+        <button class="btn bs bsm mla" onclick="campAdminAbrir()">📋 Editar / eliminar campañas</button>
+        <button class="btn bp bsm" onclick="openModalCampana()">+ Nueva campaña</button>
       </div>
       <div class="card">
         <div class="ch"><span class="ct">📊 Rotación de cultivos por lote y campaña</span><span class="muted" style="font-size:11px">Hacé clic en cualquier celda para editar el cultivo</span></div>
@@ -2089,6 +2090,13 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 </div>
 
 <!-- ══ MODAL CAMPAÑA ══ -->
+<div class="mo" id="modal-campadmin">
+  <div class="modal" style="max-width:520px">
+    <div class="mh"><span class="mt">📋 Campañas</span><button class="mx" onclick="closeModal('modal-campadmin')">✕</button></div>
+    <div class="mb"><div class="muted" style="font-size:12px;margin-bottom:8px">Editá el nombre, eliminá una que sobre, o escribí el nombre de otra que ya existe para unirlas.</div><div id="campadmin-body"></div></div>
+    <div class="mf"><button class="btn bs" onclick="closeModal('modal-campadmin')">Cerrar</button></div>
+  </div>
+</div>
 <div class="mo" id="modal-campana">
   <div class="modal" style="max-width:380px">
     <div class="mh"><span class="mt" id="mcamp-title">Nueva campaña</span><button class="mx" onclick="closeModal('modal-campana')">✕</button></div>
@@ -3555,7 +3563,7 @@ function renderRevisar(){
     const selTodo=n&&x.items.some(it=>!['lote','lcult','lsig','dup','lrel','prod','mal','rap','mes','vid','pend','ciclo','pprec','pusoinfo'].includes(it.k))?`<label style="display:flex;gap:6px;align-items:center;padding:6px 10px;font-size:12px;border-top:1px solid var(--border);cursor:pointer"><input type="checkbox" ${x.items.filter(it=>!['lote','lcult','lsig','dup','lrel','prod','mal','rap','mes','vid','pend','ciclo','pprec','pusoinfo'].includes(it.k)).every(it=>_revSel.has(_revKey(it)))?'checked':''} onchange="revSelSec(${si},this.checked)"> Seleccionar todo (${x.items.filter(it=>!['lote','lcult','lsig','dup','lrel','prod','mal','rap','mes','vid','pend','ciclo','pprec','pusoinfo'].includes(it.k)).length})</label>`:'';
     const cb=it=>`<input type="checkbox" style="margin-right:8px" ${_revSel.has(_revKey(it))?'checked':''} onclick="event.stopPropagation()" onchange="revSel('${_revKey(it).replace(/'/g,"\\'")}',this.checked)">`;
     const filas=x.items.map(it=>{
-      if(it.k==='falta'){const f=it.o;const fl=f.plazo?`debía estar antes del ${f.plazo.slice(8,10)}/${f.plazo.slice(5,7)}`:'';return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span>${cb(it)}<strong>${hEsc(f.txt)}</strong> · ${_dondeHTML(f.lote,true)} · ${hEsc(f.cultivo)}<br><span class="muted" style="font-size:11px">${fl}</span></span><span style="display:flex;gap:6px"><button class="btn bp bxs" onclick="obligCargar(${it.i})">+ Cargar</button><button class="btn bs bxs" onclick="obligNoHizo(${it.i})">No se hizo</button></span></div>`;}
+      if(it.k==='falta'){const f=it.o;const fl=f.plazo?`debía estar antes del ${f.plazo.slice(8,10)}/${f.plazo.slice(5,7)}`:'';return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span>${cb(it)}<strong>${hEsc(f.txt)}</strong> · ${_dondeHTML(f.lote,true)} · ${hEsc(f.cultivo)} · <strong>campaña ${hEsc(f.camp)}</strong><br><span class="muted" style="font-size:11px">${fl}</span></span><span style="display:flex;gap:6px"><button class="btn bp bxs" onclick="obligCargar(${it.i})">+ Cargar</button><button class="btn bs bxs" onclick="obligNoHizo(${it.i})">No se hizo</button></span></div>`;}
       if(it.k==='prod'){const pr=it.o;return `<div onclick="openModalProducto('${pr.id}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>${hEsc(pr.nombre)}</strong> <span class="muted">${hEsc(pr.tipo||'')}</span></span><span style="display:flex;gap:8px;align-items:center"><span class="muted" style="font-size:11px">falta: ${it.falta.join(', ')}</span><button class="btn bd bxs" title="Eliminar esta solución" onclick="event.stopPropagation();revEliminarProd('${pr.id}')">🗑️</button></span></div>`;}
       if(it.k==='mal'){const m=it.o;return `<div onclick="openModalMaleza('${m.id}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span><strong>${hEsc(m.cientifico||'(sin nombre)')}</strong>${m.comun?' · '+hEsc(m.comun):''}</span><span class="muted" style="font-size:11px">falta: ${it.falta.join(', ')}</span></div>`;}
       if(it.k==='dup'){const o=it.o;return `<div onclick="${o.abrir}" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--border);font-size:12px"><span>${o.icono} <strong>${hEsc(o.txt)}</strong>${o.donde?' · '+hEsc(o.donde):''}<br><span class="muted" style="font-size:11px">${hEsc(o.tipo)}${o.det?' · '+hEsc(o.det):''}</span></span><span class="muted" style="font-size:11px">abrir ›</span></div>`;}
@@ -6850,6 +6858,11 @@ function loteCampanaSugerida(lote,ym){
 }
 // Campaña de un lote en un DÍA concreto: cada campaña manda hasta la última cosecha real del lote (todos sus cultivos);
 // si hay 2ª cargada pero sin cosechar, la campaña sigue abierta. Lo posterior a ese cierre es de la campaña siguiente.
+function _loteTieneRegistroEnCamp(loteId,camp){
+  const base=String(loteId).split('#')[0];
+  const ok=x=>!x.borrado&&x.loteId&&String(x.loteId).split('#')[0]===base&&x['campaña']===camp;
+  return(DB.actividades||[]).some(ok)||(DB.relevamientos||[]).some(r=>ok(r)&&r.estado!=='Borrador');
+}
 function loteCampEnFecha(loteId,fecha){
   const porAnio={};
   (DB.campanas||[]).forEach(c=>{const y=(aniosDeCampana(c)||[])[0];if(!y)return;const tiene=cultivosRolDeLote(loteId,c).length>0;if(!porAnio[y]||(tiene&&!porAnio[y].tiene))porAnio[y]={c,tiene};}); // dos nombres para el mismo año (2025/26 y 2025/2026): uno solo
@@ -6862,6 +6875,8 @@ function loteCampEnFecha(loteId,fecha){
     if(fecha<ini)break;
     let cierre=fechaCierreCampanaLote(loteId,camp);
     if(!cierre&&!cultivosRolDeLote(loteId,camp).filter(r=>r.rol!=='cob'&&!esBarbecho(r.cultivo)).length)cierre=aniosDeCampana(camp)[1]+'-06-30';
+    // Una campaña ya pasada en la que el lote no tiene NINGÚN registro (ni actividad ni relevamiento) nunca se trabajó: no queda abierta esperando una cosecha.
+    if(!cierre&&aniosDeCampana(camp)[0]<aniosDeCampana(campDeCalendario(fecha))[0]&&!_loteTieneRegistroEnCamp(loteId,camp))cierre=aniosDeCampana(camp)[1]+'-06-30';
     elegido=camp;cerrada=false;
     if(!cierre||fecha<=cierre)return camp;
     prevCierre=cierre;cerrada=true;
@@ -8231,7 +8246,7 @@ function vmesAbrirLote(lid,cult,ix,ym){
 }
 function _faltasCargarAgrupadas(){
   const g={};
-  obligatoriasFaltantes().filter(f=>/^(siembra|cosecha)/.test(f.k)).forEach(f=>{const k=f.txt+' · '+f.cultivo+(f.plazo?' · debía estar antes del '+f.plazo.slice(8,10)+'/'+f.plazo.slice(5,7):'');(g[k]=g[k]||[]).push(f.lote.nombre);});
+  obligatoriasFaltantes().filter(f=>/^(siembra|cosecha)/.test(f.k)).forEach(f=>{const k=f.txt+' · '+f.cultivo+' · campaña '+f.camp+(f.plazo?' · debía estar antes del '+f.plazo.slice(8,10)+'/'+f.plazo.slice(5,7):'');(g[k]=g[k]||[]).push(f.lote.nombre);});
   return g;
 }
 // Pendientes (actividades y relevamientos programados) con vencimiento en el mes ym, más las ya vencidas si es el mes actual.
@@ -16253,7 +16268,18 @@ function saveCampana(){
   if(_editCampMode){
     const anterior=DB.campanas[_editCampId];
     if(anterior===nombre){closeModal('modal-campana');return;}
-    if(DB.campanas.some((c,i)=>i!==_editCampId&&c===nombre)){alert('Ya existe esa campaña');return;}
+    if(DB.campanas.some((c,i)=>i!==_editCampId&&c===nombre)){
+      // Ya existe: se UNEN (típico de "2025/26" y "2025/2026"): todo lo cargado en la vieja pasa a la que queda
+      const idx0=_editCampId;
+      confirmarAccion('Ya existe la campaña "'+nombre+'". ¿Unir "'+anterior+'" con "'+nombre+'"? Todo lo cargado en "'+anterior+'" pasa a "'+nombre+'" y queda una sola.',()=>{
+        Object.keys(DB.loteCultivos||{}).forEach(k=>{const pp=k.split('||');if(pp[1]===anterior){const nk=[pp[0],nombre].concat(pp.slice(2)).join('||');if(DB.loteCultivos[nk]!==undefined)delete DB.loteCultivos[k];}});
+        renombrarCampanaEnDatos(anterior,nombre);
+        DB.campanas.splice(idx0,1);
+        _editCampMode=false;_editCampId=null;
+        save();closeModal('modal-campana');renderCampanas();campAdminRender();
+      },'Unir');
+      return;
+    }
     DB.campanas[_editCampId]=nombre;
     renombrarCampanaEnDatos(anterior,nombre);
   } else {
@@ -16261,10 +16287,21 @@ function saveCampana(){
     DB.campanas.push(nombre);
   }
   _editCampMode=false;_editCampId=null;
-  save();closeModal('modal-campana');renderCampanas();
+  save();closeModal('modal-campana');renderCampanas();campAdminRender();
   // Refrescar select de campaña en modal-relev
   const sel=document.getElementById('r-camp');
   if(sel){const pv=sel.value;sel.innerHTML='<option value="">Seleccioná...</option>';DB.campanas.forEach(c=>sel.innerHTML+=`<option value="${c}"${c===pv?' selected':''}>${c}</option>`);}
+}
+// Lista clara de TODAS las campañas, con editar / eliminar a la vista
+function campAdminAbrir(){campAdminRender();openModal('modal-campadmin');}
+function campAdminRender(){
+  const b=document.getElementById('campadmin-body');if(!b)return;
+  const cs=(DB.campanas||[]).map((c,i)=>({c,i})).sort((a,z)=>(aniosDeCampana(a.c)[0]-aniosDeCampana(z.c)[0])||a.c.localeCompare(z.c));
+  b.innerHTML=cs.map(({c,i})=>{
+    const n=(DB.actividades||[]).filter(a=>!a.borrado&&a.campaña===c).length+(DB.relevamientos||[]).filter(r=>!r.borrado&&r.campaña===c).length;
+    const nc=Object.keys(DB.loteCultivos||{}).filter(k=>k.split('||')[1]===c).length;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--border)"><strong style="min-width:90px">${hEsc(c)}</strong><span class="muted" style="flex:1;font-size:12px">${n} registro(s) · ${nc} cultivo(s) de lote</span><button class="btn bs bsm" onclick="openModalCampana(${i})">✏️ Editar</button><button class="btn bd bsm" onclick="deleteCampana(${i})">🗑 Eliminar</button></div>`;
+  }).join('')||'<div class="muted">No hay campañas.</div>';
 }
 function deleteCampana(idx){
   const nombre=DB.campanas[idx];if(nombre===undefined)return;
@@ -16277,7 +16314,7 @@ function deleteCampana(idx){
     :`¿Eliminar la campaña "${nombre}"?`;
   confirmarAccion(msg,()=>{
     DB.campanas.splice(idx,1);
-    save();renderCampanas();
+    save();renderCampanas();campAdminRender();
   },'Eliminar');
 }
 let _rotSort={col:null,dir:1};
