@@ -410,6 +410,8 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 .vtbl tr.vg1 td:first-child{border-left:6px solid hsl(var(--hk,0),50%,42%);}
 .vtbl tr.vg2 td{background:hsla(var(--hk,0),40%,50%,.09);font-weight:500;cursor:pointer;font-size:11.5px;}
 .vtbl tr.vg2 td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.55);}
+.vplus{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:2px 0 0 2px;border:1.5px dashed var(--text3,#999);border-radius:50%;color:var(--text2,#666);font-size:15px;line-height:1;cursor:pointer;opacity:.55;text-decoration:none;vertical-align:middle}
+.vplus:hover{opacity:1;background:var(--bg2);border-style:solid}
 .hcorte{margin:10px 0 10px 18px;padding:6px 10px;border-top:2px dashed var(--text3,#999);border-bottom:2px dashed var(--text3,#999);font-size:12px;color:var(--text2,#555);background:var(--bg2);border-radius:6px}
 .vchip.vghost{background:transparent!important;border:1.5px dashed var(--text3,#9a9a9a);border-left:1.5px dashed var(--text3,#9a9a9a)!important;color:var(--text2,#666);font-style:italic;cursor:pointer}
 .vchip.vghost:hover{background:var(--bg2)!important}
@@ -455,7 +457,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v315</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v317</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -4484,7 +4486,7 @@ function renderPlanificacion(){
   const selCli=document.getElementById('plan-cli'),selCult=document.getElementById('plan-cult');
   if(selCli){const pv=selCli.value;selCli.innerHTML='<option value="">Todos los clientes</option>'+DB.clientes.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(x=>`<option value="${x.id}"${x.id===pv?' selected':''}>${x.nombre}</option>`).join('');}
   const cultDe=l=>baseCultivo(getCultivoDeLote(l.id,_planCamp))||'';
-  if(selCult){const pv=selCult.value;const cs=[...new Set(lotesDeCamp(_planCamp).map(cultDe).filter(Boolean))].sort();selCult.innerHTML='<option value="">Todos los cultivos</option>'+cs.map(x=>`<option value="${x}"${x===pv?' selected':''}>${x}</option>`).join('');}
+  if(selCult){const pv=selCult.value;const _catB=new Set(cultFiltroOpts().map(o=>o.value));const cs=[...new Set(lotesDeCamp(_planCamp).map(cultDe).filter(c=>c&&_catB.has(c)))].sort();selCult.innerHTML='<option value="">Todos los cultivos</option>'+cs.map(x=>`<option value="${x}"${x===pv?' selected':''}>${x}</option>`).join('');}
   const fCli=selCli?.value||'',fCult=selCult?.value||'',soloFalt=!!document.getElementById('plan-falt')?.checked;
   let lotesOptPlan=lotesDeCamp(_planCamp);
   if(fCli&&!_planNeg.cli)lotesOptPlan=lotesOptPlan.filter(l=>l.clienteId===fCli);
@@ -5218,9 +5220,7 @@ function renderCalendario(){
   else if(fClis.length&&!_calNeg.cli)lotesOpt=lotesOpt.filter(l=>fClis.includes(l.clienteId));
   msRender('cal-lote',lotesOpt.sort((a,b)=>naturalCmp(a.nombre,b.nombre)).map(l=>{const cli=DB.clientes.find(x=>x.id===l.clienteId);return{value:l.id,label:l.nombre+(cli?' — '+cli.nombre:'')};}),'Lote',()=>renderCalendario());
   const fLotes=msValues('cal-lote');
-  const cultSet=new Set();
-  DB.relevamientos.forEach(r=>{if(r.cultivo)cultSet.add(baseCultivo(r.cultivo));});
-  msRender('cal-cult',[...cultSet].filter(Boolean).sort().map(c=>({value:c,label:c})),'Cultivo',()=>renderCalendario());
+  msRender('cal-cult',cultFiltroOpts(),'Cultivo',()=>renderCalendario());
   const fCults=msValues('cal-cult');
   const TIPO_ORDEN_CAL=ordenTiposActivos();
   msRender('cal-tipo',TIPO_ORDEN_CAL.filter(t=>ACT_TIPOS[t]).map(t=>({value:t,label:(ACT_TIPO_LETRA[t]?ACT_TIPO_LETRA[t]+' · ':'')+t})),'Tipo',()=>renderCalendario());
@@ -6678,10 +6678,11 @@ function cierreSoloForraje(loteId,camp){
 // cargado en TODOS los lotes para la campaña (o campañas) dada(s).
 function opcionesCultivoRol(camps){
   const lista=Array.isArray(camps)?camps:[camps];
-  const porValor=new Map();
+  const porValor=new Map(),_cat=new Set(cultFiltroOpts().map(o=>o.value)); // solo cultivos que están en la solapa Cultivos
   DB.lotes.forEach(l=>{
     lista.forEach(camp=>{
       cultivosRolDeLote(l.id,camp).forEach(({cultivo,rol,value})=>{
+        if(!_cat.has(baseCultivo(cultivo)))return;
         if(!porValor.has(value))porValor.set(value,(rol==='cob'?'🌱 ':'')+cultivo+' ('+ROL_LABEL[rol]+')');
       });
     });
@@ -8760,17 +8761,14 @@ function renderClientes(){
   const fCampoIds=msValues('cli-f-campo');
   const fLoteIds=msValues('cli-f-lote');
   const campAct=getCampanaActiva();
-  const _cs=new Set();
-  Object.values(DB.loteCultivos||{}).forEach((cu,k)=>{if(cu)_cs.add(cu.replace(/^Barbecho /i,'').trim());});
-  DB.relevamientos.filter(r=>r.cultivo).forEach(r=>_cs.add((r.cultivo||'').replace(/^Barbecho /i,'').trim()));
-  msRender('cli-f-cult',[..._cs].filter(Boolean).sort().map(cu=>({value:cu,label:cu})),'Cultivo',()=>renderClientes());
+  msRender('cli-f-cult',cultFiltroOpts(),'Cultivo',()=>renderClientes());
   const fCults=msValues('cli-f-cult');
   let loteIdsOk=null;
   if(fLoteIds.length)loteIdsOk=new Set(fLoteIds);
   if(fCults.length){
     const lm=DB.lotes.filter(l=>{
-      const cv=getCultivoDeLote(l.id,campAct).replace(/^Barbecho /i,'').trim();
-      return fCults.includes(cv);
+      // el lote entra si TIENE ese cultivo en la campaña activa: de 1ª, de 2ª o de cobertura
+      return cultivosRolDeLote(l.id,campAct).some(r=>fCults.includes(baseCultivo(r.cultivo)));
     }).map(l=>l.id);
     loteIdsOk=loteIdsOk?new Set([...loteIdsOk].filter(id=>lm.includes(id))):new Set(lm);
   }
@@ -11268,6 +11266,8 @@ document.addEventListener('click',function(e){
 // se tratan como el mismo cultivo en los filtros, y el estado de barbecho se
 // filtra aparte.
 function baseCultivo(v){return(v||'').replace(/^Barbecho /i,'').trim();}
+// Los cultivos de TODOS los filtros y listas salen del catálogo de la solapa Cultivos (nunca de lo que haya quedado en lotes o relevamientos)
+function cultFiltroOpts(){return[...new Set((DB.cultivos||[]).map(c=>(c||'').trim()).filter(c=>c&&!/^barbecho$/i.test(c)))].sort((a,b)=>naturalCmp(a,b)).map(c=>({value:c,label:c}));}
 function esBarbecho(v){return /^Barbecho /i.test(v||'');}
 // Días desde el último Relevamiento REALIZADO (con fecha) de este lote, sin
 // importar la campaña ni ningún filtro activo — mirando siempre TODA la
@@ -11470,7 +11470,7 @@ function renderRelev(){
   const loteOpts=lotesOptsConPartes(lotesDisponibles.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre))).map(l=>({value:l.id,label:loteOptLabel(l)}));
   mselRender('msel-lote','f-lote-vals','Lote',loteOpts,()=>renderRelev());
   // Poblar filtro cultivo (multiselect)
-  const cultOpts=[...new Set(DB.relevamientos.map(r=>baseCultivo(r.cultivo)).filter(Boolean))].sort().map(v=>({value:v,label:v}));
+  const cultOpts=cultFiltroOpts();
   mselRender('msel-cult','f-cult-vals','Cultivo',cultOpts,()=>renderRelev());
   // Poblar filtro diagnóstico — mostrar nombre científico, ordenado alfabéticamente por lo que se ve
   const sm=document.getElementById('f-mal');
@@ -14669,9 +14669,7 @@ function renderActividadesMaster(){
   else if(fClis.length)lotesDisp=lotesDisp.filter(l=>fClis.includes(l.clienteId));
   msRender('act-m-lote',lotesOptsConPartes(lotesDisp.slice().sort((a,b)=>naturalCmp(a.nombre,b.nombre))).map(l=>({value:l.id,label:loteOptLabel(l)})),'Lote',()=>renderActividadesMaster());
   const fLotes=msValues('act-m-lote');
-  const cultSet=new Set();
-  DB.relevamientos.forEach(r=>{if(r.cultivo)cultSet.add(baseCultivo(r.cultivo));});
-  msRender('act-m-cult',[...cultSet].filter(Boolean).sort().map(c=>({value:c,label:c})),'Cultivo',()=>renderActividadesMaster());
+  msRender('act-m-cult',cultFiltroOpts(),'Cultivo',()=>renderActividadesMaster());
   const fCults=msValues('act-m-cult');
   // Aplicación y Relevamiento primero (son las más usadas) — y sin los tipos de
   // evento climático viejos (Incendio/Granizo/Inundación/Helada), que ya no se
@@ -15932,9 +15930,10 @@ function saveCultivo(){
 // Cambia el nombre de un cultivo en todos lados donde está asignado (lotes por campaña y relevamientos).
 function cultReemplazarEnTodo(viejo,nuevo){
   let n=0;
-  Object.keys(DB.loteCultivos||{}).forEach(k=>{if(DB.loteCultivos[k]===viejo){DB.loteCultivos[k]=nuevo;n++;}});
-  (DB.relevamientos||[]).forEach(r=>{if(r.cultivo===viejo)r.cultivo=nuevo;});
-  (DB.actividades||[]).forEach(a=>{if(a.cultivo===viejo)a.cultivo=nuevo;});
+  const rp=v=>(v&&baseCultivo(v)===viejo&&baseCultivo(viejo)===viejo)?(esBarbecho(v)?'Barbecho '+nuevo:nuevo):v; // también "Barbecho <viejo>"
+  Object.keys(DB.loteCultivos||{}).forEach(k=>{const v=DB.loteCultivos[k];if(rp(v)!==v){DB.loteCultivos[k]=rp(v);n++;}else if(v===viejo){DB.loteCultivos[k]=nuevo;n++;}});
+  (DB.relevamientos||[]).forEach(r=>{if(r.cultivo&&rp(r.cultivo)!==r.cultivo){r.cultivo=rp(r.cultivo);r._m=Date.now();}else if(r.cultivo===viejo)r.cultivo=nuevo;});
+  (DB.actividades||[]).forEach(a=>{if(a.cultivo&&rp(a.cultivo)!==a.cultivo){a.cultivo=rp(a.cultivo);a._m=Date.now();}else if(a.cultivo===viejo)a.cultivo=nuevo;});
   ['cierreCultivo','siembraTeorica'].forEach(k=>{const o=DB[k];if(o&&typeof o==='object'&&o[viejo]!==undefined&&o[nuevo]===undefined){o[nuevo]=o[viejo];delete o[viejo];}});
   if(!Array.isArray(DB.cultivosHist))DB.cultivosHist=[];
   DB.cultivosHist.push({fecha:hoyLocal(),de:viejo,a:nuevo,asignaciones:n});
@@ -15964,12 +15963,27 @@ function cultUnifHacer(){
   save();closeModal('modal-cult-unif');renderCultivos();
   mostrarSnackbar('✅ "'+viejo+'" quedó unido a "'+nuevo+'" ('+n+' asignación(es))','blue');
 }
-function cultEnUso(nombre){return Object.values(DB.loteCultivos||{}).filter(v=>v===nombre).length;}
+function cultEnUso(nombre){return Object.values(DB.loteCultivos||{}).filter(v=>baseCultivo(v)===nombre).length+(DB.relevamientos||[]).filter(r=>!r.borrado&&r.cultivo&&baseCultivo(r.cultivo)===nombre).length;}
 // Cultivos asignados a lotes que NO están en el catálogo de Cultivos (nombre → cantidad)
 function cultivosHuerfanos(){
   const cat=new Set((DB.cultivos||[]).map(c=>c));const m={};
-  Object.values(DB.loteCultivos||{}).forEach(v=>{if(v&&!cat.has(v)&&!cat.has(baseCultivo(v)))m[v]=(m[v]||0)+1;});
+  const add=v=>{const b=baseCultivo(v);if(b&&!cat.has(b)&&!cat.has(v))m[b]=(m[b]||0)+1;};
+  Object.values(DB.loteCultivos||{}).forEach(add);
+  (DB.relevamientos||[]).forEach(r=>{if(!r.borrado)add(r.cultivo);});
   return m;
+}
+// Pedido de Mariano: el "Maíz" borrado del catálogo pasa a "Maíz ( Primera )" en todo lo que lo use (si estaba como 2ª, a "Maiz ( Segunda )")
+function cultMigrarMaiz(){
+  const cat=new Set((DB.cultivos||[]));
+  if(cat.has('Maíz')||!cat.has('Maíz ( Primera )'))return 0;
+  const dest2=cat.has('Maiz ( Segunda )')?'Maiz ( Segunda )':'Maíz ( Primera )';
+  const cv=(v,seg)=>{if(!v||baseCultivo(v)!=='Maíz')return v;const d=seg?dest2:'Maíz ( Primera )';return esBarbecho(v)?'Barbecho '+d:d;};
+  let n=0;
+  Object.keys(DB.loteCultivos||{}).forEach(k=>{const v=DB.loteCultivos[k],nv=cv(v,k.endsWith('||2'));if(nv!==v){DB.loteCultivos[k]=nv;n++;}});
+  (DB.relevamientos||[]).forEach(r=>{const nv=cv(r.cultivo,false);if(r.cultivo&&nv!==r.cultivo){r.cultivo=nv;r._m=Date.now();n++;}});
+  (DB.actividades||[]).forEach(a=>{const nv=cv(a.cultivo,false);if(a.cultivo&&nv!==a.cultivo){a.cultivo=nv;a._m=Date.now();n++;}});
+  if(n){if(!Array.isArray(DB.cultivosHist))DB.cultivosHist=[];DB.cultivosHist.push({fecha:hoyLocal(),de:'Maíz',a:'Maíz ( Primera )',asignaciones:n});save();try{renderCultivos();}catch(e){}mostrarSnackbar('🌽 "Maíz" pasó a "Maíz ( Primera )" en '+n+' registro(s)','blue');}
+  return n;
 }
 function cultHuerfanoAgregar(nombre){if(!DB.cultivos.includes(nombre))DB.cultivos.push(nombre);save();renderCultivos();mostrarSnackbar('✅ "'+nombre+'" agregado al catálogo','blue');}
 function cultHuerfanoCambiar(viejo,idx){
@@ -15977,7 +15991,7 @@ function cultHuerfanoCambiar(viejo,idx){
   const n=cultReemplazarEnTodo(viejo,nuevo);save();renderCultivos();mostrarSnackbar('✅ '+n+' asignación(es) pasaron a '+nuevo,'blue');
 }
 function deleteCultivo(idx){
-  {const n=cultEnUso(DB.cultivos[idx]);if(n){alert('"'+DB.cultivos[idx]+'" está asignado en '+n+' lote(s)/campaña(s). Primero cambiá esos lotes a otro cultivo (o editá el nombre con ✏️ y se actualiza en todos).');return;}}
+  {const n=cultEnUso(DB.cultivos[idx]);if(n){alert('"'+DB.cultivos[idx]+'" está asignado en '+n+' lote(s)/relevamiento(s). Primero cambiá esos lotes a otro cultivo (o editá el nombre con ✏️ y se actualiza en todos).');return;}}
   confirmarAccion('¿Eliminar cultivo?',()=>{
     DB.cultivos.splice(idx,1);save();renderCultivos();
   });
@@ -16248,10 +16262,10 @@ function renderCampanas(){
   // (con "Todos/Ninguno" ya incluido por msRender), igual que el resto de la app.
   msRender('rot-f-cli',DB.clientes.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(c=>({value:c.id,label:c.nombre})),'Cliente',()=>renderCampanas());
   const fClis=msValues('rot-f-cli');
-  const cult1Opts=[...new Set(Object.entries(DB.loteCultivos||{}).filter(([k])=>!k.endsWith('||2')&&!k.endsWith('||cob')).map(([,v])=>v))].sort();
+  const _catR=new Set(cultFiltroOpts().map(o=>o.value));const cult1Opts=[...new Set(Object.entries(DB.loteCultivos||{}).filter(([k])=>!k.endsWith('||2')&&!k.endsWith('||cob')).map(([,v])=>v))].filter(v=>_catR.has(baseCultivo(v))).sort();
   msRender('rot-f-cult1',cult1Opts.map(c=>({value:c,label:c})),'Cultivo principal',()=>renderCampanas());
   const fCult1s=msValues('rot-f-cult1');
-  const cult2Opts=[{value:'__vacio__',label:'Sin cultivo 2da'},...[...new Set(Object.entries(DB.loteCultivos||{}).filter(([k])=>k.endsWith('||2')).map(([,v])=>v).filter(Boolean))].sort().map(c=>({value:c,label:c}))];
+  const cult2Opts=[{value:'__vacio__',label:'Sin cultivo 2da'},...[...new Set(Object.entries(DB.loteCultivos||{}).filter(([k])=>k.endsWith('||2')).map(([,v])=>v).filter(v=>v&&_catR.has(baseCultivo(v))))].sort().map(c=>({value:c,label:c}))];
   msRender('rot-f-cult2',cult2Opts,'Cultivo 2da',()=>renderCampanas());
   const fCult2s=msValues('rot-f-cult2');
   const camposUsados=new Set(DB.lotes.filter(l=>!fClis.length||fClis.includes(l.clienteId)).map(l=>l.campoId));
@@ -17805,11 +17819,12 @@ function vmTabla(cfg){
   const last=[];
   const cell=(f,c)=>{
     const arr=f.items.filter(x=>x.b===c.k).sort(sortAsc);
-    if(!arr.length)return'<td></td>';
+    const plus=cfg.plusTipo&&!c.ghost?`<a class="vplus" title="Crear ${hEsc(c.k)} en este lote (con lo que tenés filtrado)" onclick="event.stopPropagation();vtipoNueva('${f.l.id}','${c.k.replace(/'/g,"\\'")}')">＋</a>`:'';
+    if(!arr.length)return`<td>${plus}</td>`;
     const key=f.l.id+'|'+c.k,abierto=_vv.exp.has(key),max=3;
     if(c.ghost&&arr.length>1&&!abierto)return`<td><div class="vchip vghost" onclick="vvExp('${key}')" title="Tocá para ver los ${arr.length} puntos"><span class="vd">🔔</span> ${arr.length} por mirar ▾</div></td>`;
     const mostrar=abierto?arr:arr.slice(0,max);
-    return`<td>${mostrar.map(x=>vChipHtml(x.it,R)).join('')}${arr.length>max?`<a class="vmas" onclick="vvExp('${key}')">${abierto?'ver menos':'+'+(arr.length-max)+' más'}</a>`:''}</td>`;
+    return`<td>${mostrar.map(x=>vChipHtml(x.it,R)).join('')}${arr.length>max?`<a class="vmas" onclick="vvExp('${key}')">${abierto?'ver menos':'+'+(arr.length-max)+' más'}</a>`:''}${plus}</td>`;
   };
   const qk=k=>hEsc(k).replace(/'/g,"\\'");
   filas.forEach(f=>{
@@ -17938,6 +17953,23 @@ function renderVistasTipo(){
     ${vGrpSel('vtipoOut')}`);
   vtipoOut();
 }
+// "＋" de cada celda: crea una actividad de ESE tipo en ESE lote, ya con lo que tenés filtrado (campaña, cultivo, responsable)
+function vtipoNueva(loteId,tipo){
+  const l=_findLote(x=>x.id===loteId);if(!l)return;
+  const camp=vCampSel(),neg=_vv.neg||{};
+  const fk=neg.cult?[]:[..._mselGet('vv-cult')],fr=neg.resp?[]:[..._mselGet('vv-resp')].filter(x=>x!=='__sin__');
+  const roles=cultivosRolDeLote(l.id,camp),r=roles.find(x=>fk.includes(baseCultivo(x.cultivo)));
+  const cultNom=r?r.cultivo:(fk.length===1?fk[0]:'');
+  openModalActividad(l.id,l.clienteId,l.campoId);
+  setTimeout(()=>{
+    const t=document.getElementById('act-tipo');if(!t)return;
+    t.value=tipo;onActTipoChange();
+    const c=document.getElementById('act-camp');if(c&&camp){if(![...c.options].some(o=>o.value===camp)){const op=document.createElement('option');op.value=camp;op.textContent=camp;c.appendChild(op);}c.value=camp;}
+    actRolPintar(r?r.rol:undefined);
+    const v=document.getElementById('act-variedad');if(v&&cultNom&&!v.value)v.value=cultNom;
+    if(fr.length===1){try{respSelRefrescar();}catch(e){}const rs=document.getElementById('act-resp');if(rs)rs.value=fr[0];}
+  },90);
+}
 function vtipoToggle(t,hay){const cur=(_vv.tipoVis[t]!==undefined)?_vv.tipoVis[t]:hay;_vv.tipoVis[t]=!cur;vtipoOut();}
 function vtipoOut(){
   const ctx=vCtx(),R=vRangos(),camp=vCampSel();
@@ -17962,7 +17994,7 @@ function vtipoOut(){
     if(ftSet.size&&!visCount)return false;
     return true;
   };
-  vmTabla({outId:'vtipo-out',ctx,R,cols,items,bk,header:h,inv,rowFilter,sort:_vv.sortV.tipo,sortFn:'vtipoSort',showGen:false});
+  vmTabla({outId:'vtipo-out',ctx,R,cols,items,bk,header:h,inv,rowFilter,sort:_vv.sortV.tipo,sortFn:'vtipoSort',showGen:false,plusTipo:true});
 }
 // ══ POR CULTIVO (Cultivo → Cliente → Lote) ══
 function renderVistasCultivo(){
@@ -18161,7 +18193,7 @@ try{if('serviceWorker' in navigator&&location.protocol.startsWith('http')){windo
   window.saveActividad=saveActividad=function(){const r=_sa.apply(this,arguments);try{reconciliarCampanas(null,true);}catch(e){}return r;};
   window.saveRelev=saveRelev=function(){const r=_sr.apply(this,arguments);try{reconciliarCampanas(null,true);}catch(e){}return r;};})();
 // Pasada de campañas al abrir (y de nuevo cuando ya bajó lo de la nube): lo posterior a la cosecha pasa a la campaña que viene
-try{window.addEventListener('load',()=>{[3500,15000].forEach(ms=>setTimeout(()=>{try{reconciliarCampanas(null);}catch(e){}},ms));});}catch(e){}
+try{window.addEventListener('load',()=>{[3500,15000].forEach(ms=>setTimeout(()=>{try{cultMigrarMaiz();}catch(e){}try{reconciliarCampanas(null);}catch(e){}},ms));});}catch(e){}
 </script>
 </body>
 </html>
