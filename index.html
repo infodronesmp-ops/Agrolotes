@@ -410,6 +410,8 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 .vtbl tr.vg1 td:first-child{border-left:6px solid hsl(var(--hk,0),50%,42%);}
 .vtbl tr.vg2 td{background:hsla(var(--hk,0),40%,50%,.09);font-weight:500;cursor:pointer;font-size:11.5px;}
 .vtbl tr.vg2 td:first-child{border-left:6px solid hsla(var(--hk,0),50%,45%,.55);}
+.vhint{display:inline-block;margin:3px 4px 0 0;font-size:11px;color:var(--text2,#666);background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:1px 8px;cursor:pointer;text-decoration:none}
+.vhint:hover{border-color:var(--accent)}
 .vplus{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:2px 0 0 2px;border:1.5px dashed var(--text3,#999);border-radius:50%;color:var(--text2,#666);font-size:15px;line-height:1;cursor:pointer;opacity:.55;text-decoration:none;vertical-align:middle}
 .vplus:hover{opacity:1;background:var(--bg2);border-style:solid}
 .hcorte{margin:10px 0 10px 18px;padding:6px 10px;border-top:2px dashed var(--text3,#999);border-bottom:2px dashed var(--text3,#999);font-size:12px;color:var(--text2,#555);background:var(--bg2);border-radius:6px}
@@ -457,7 +459,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v317</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v319</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -17243,7 +17245,7 @@ const VISTAS_TABS=[
   {id:'vistas-cultivo',t:'🌾 Por cultivo'}
 ];
 // Estado compartido entre las vistas (los filtros se mantienen al pasar de una a otra)
-const _vv={grp:['cli','campo','','',''],abre2:new Set(),modoCol:'off',selIt:new Set(),sortV:{venc:{col:'',dir:1},estado:{col:'',dir:1},tipo:{col:'',dir:1}},estadoV:'pend',estadoT:'pend',estRows:'todos',tipoVis:{},neg:{cli:false,campo:false,cult:false,tipo:false,resp:false},_visIds:[],soloSin:false,cols:new Set(['venc','sem','prox','d30']),horizonte:'30',agr:'cli',soloPend:false,q:'',camp:'',colap:new Set(),exp:new Set(),sel:new Set(),estado:'pend',agrEst:'semana',realDias:'30',_grupos:{}};
+const _vv={grp:['cli','campo','','',''],abre2:new Set(),modoCol:'off',selIt:new Set(),sortV:{venc:{col:'',dir:1},estado:{col:'',dir:1},tipo:{col:'',dir:1}},estadoV:'pend',estadoT:'todas',estRows:'todos',tipoVis:{},neg:{cli:false,campo:false,cult:false,tipo:false,resp:false},_visIds:[],soloSin:false,cols:new Set(['venc','sem','prox','d30']),horizonte:'30',agr:'cli',soloPend:false,q:'',camp:'',colap:new Set(),exp:new Set(),sel:new Set(),estado:'pend',agrEst:'semana',realDias:'30',_grupos:{}};
 function vistasNavInject(id){
   const pg=document.getElementById('page-'+id);if(!pg)return;
   let nav=pg.querySelector(':scope>.vnav');
@@ -17819,7 +17821,8 @@ function vmTabla(cfg){
   const last=[];
   const cell=(f,c)=>{
     const arr=f.items.filter(x=>x.b===c.k).sort(sortAsc);
-    const plus=cfg.plusTipo&&!c.ghost?`<a class="vplus" title="Crear ${hEsc(c.k)} en este lote (con lo que tenés filtrado)" onclick="event.stopPropagation();vtipoNueva('${f.l.id}','${c.k.replace(/'/g,"\\'")}')">＋</a>`:'';
+    const hint=cfg.hint?cfg.hint(f,c):'';
+    const plus=(cfg.plusTipo&&!c.ghost?`<a class="vplus" title="Crear ${hEsc(c.k)} en este lote (con lo que tenés filtrado)" onclick="event.stopPropagation();vtipoNueva('${f.l.id}','${c.k.replace(/'/g,"\\'")}')">＋</a>`:'')+hint;
     if(!arr.length)return`<td>${plus}</td>`;
     const key=f.l.id+'|'+c.k,abierto=_vv.exp.has(key),max=3;
     if(c.ghost&&arr.length>1&&!abierto)return`<td><div class="vchip vghost" onclick="vvExp('${key}')" title="Tocá para ver los ${arr.length} puntos"><span class="vd">🔔</span> ${arr.length} por mirar ▾</div></td>`;
@@ -17982,7 +17985,7 @@ function vtipoOut(){
   const hay={};items.forEach(i=>{hay[i.tipo]=(hay[i.tipo]||0)+1;});
   const tiposCat=[...ordenTiposActivos(),...Object.keys(hay).filter(t=>!ordenTiposActivos().includes(t))];
   const visible=t=>_vv.tipoVis[t]!==undefined?_vv.tipoVis[t]:!!hay[t];
-  const cols=tiposCat.filter(visible).map(t=>({k:t,t:`${(ACT_TIPOS[t]||{}).icono||'📝'} ${hEsc(t)}`,s:hay[t]?'':'(sin actividades)'}));
+  const cols=tiposCat.filter(visible).map(t=>({k:t,t:`${(ACT_TIPOS[t]||{}).icono||'📝'} ${hEsc(t)}`,s:hay[t]?'':(est==='pend'?'(ninguna pendiente)':est==='real'?'(ninguna realizada)':'(sin actividades)')}));
   const chips=tiposCat.map(t=>{const on=visible(t),H=vHue(t);
     return`<button type="button" class="vtab${on?' on':''}" style="${on?`background:hsl(${H},55%,40%);border-color:hsl(${H},55%,40%)`:`border-left:4px solid hsl(${H},60%,45%)`}" onclick="vtipoToggle('${t.replace(/'/g,"\\'")}',${!!hay[t]})" title="${on?'Ocultar':'Mostrar'} la columna ${hEsc(t)}">${on?'👁':'🚫'} ${hEsc(t)}${hay[t]?' · '+hay[t]:''}</button>`;}).join('');
   let h=`<div class="vaviso" style="gap:6px;background:var(--bg2);color:var(--text)"><span>👁 Tipos:</span>${chips}</div>`;
