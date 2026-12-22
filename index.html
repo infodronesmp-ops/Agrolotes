@@ -459,7 +459,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v319</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v320</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -17344,6 +17344,19 @@ function vNegToggle(k){_vv.neg[k]=!_vv.neg[k];const pg=document.querySelector('.
   if(pg==='page-vistas-radar')renderVistasRadar();else if(pg==='page-vistas-venc')renderVistasVenc();else if(pg==='page-vistas-estado')renderVistasEstado();else if(pg==='page-vistas-tipo')renderVistasTipo();else if(pg==='page-vistas-cultivo')renderVistasCultivo();}
 function vNegBtn(k){return`<button type="button" class="vneg${_vv.neg[k]?' on':''}" onclick="vNegToggle('${k}')" title="Tocá para cambiar entre CONTIENE y NO CONTIENE">${_vv.neg[k]?'NO contiene':'contiene'}</button>`;}
 // forcePos: ignora el "no contiene" del Tipo (se usa para saber qué lotes SÍ lo tienen)
+// Siembra y Cosecha son de UN cultivo del lote (1ª, 2ª, cobertura). Con el filtro de Cultivo puesto, solo pasan las del cultivo elegido:
+// la siembra de junio es de la Cebada, no del Maíz de 2ª. (Aplicaciones/relevamientos no tienen cultivo propio: siguen al lote.)
+let _vActIdx=null;
+function vItemCultPasa(it,fk){
+  if(it.kind!=='A'||(it.tipo!=='Siembra'&&it.tipo!=='Cosecha'))return true;
+  if(!_vActIdx||_vActIdx.n!==(DB.actividades||[]).length){_vActIdx={n:(DB.actividades||[]).length,m:{}};(DB.actividades||[]).forEach(a=>_vActIdx.m[a.id]=a);}
+  const a=_vActIdx.m[it.id];if(!a)return true;
+  let rol='';try{rol=_scRolDe(a)||a.rol||'';}catch(e){rol=a.rol||'';}
+  if(!rol)return true;
+  const r=cultivosRolDeLote(a.loteId,a.campaña).find(x=>x.rol===rol);
+  if(!r)return true;
+  return fk.has(r.cultivo);
+}
 function vFiltrar(items,ctx,forcePos){
   const fc=_mselGet('vv-cli'),fp=_mselGet('vv-campo'),fk=_mselGet('vv-cult'),ft=_mselGet('vv-tipo'),fr=_mselGet('vv-resp');
   const q=(_vv.q||'').toLowerCase().trim();
@@ -17355,6 +17368,7 @@ function vFiltrar(items,ctx,forcePos){
     if(fk.size){
       if(!l){if(!_vv.neg.cult)return false;}
       else if(!vOk('cult',fk,vCultivosLote(l.id).some(c=>fk.has(c))))return false;
+      else if(!_vv.neg.cult&&!vItemCultPasa(it,fk))return false;
     }
     if(ft.size){const m=ft.has(it.tipo);if(forcePos?!m:(_vv.neg.tipo?m:!m))return false;}
     if(!vOk('resp',fr,fr.has(it.resp||'__sin__')))return false;
