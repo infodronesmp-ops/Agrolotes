@@ -283,6 +283,9 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 .cli-lotes-tbl td{padding:6px 8px;border-bottom:1px solid var(--bg3);font-size:12px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cli-lotes-tbl tr:last-child td{border-bottom:none;}.cli-lotes-tbl tr:hover td{background:var(--accent-bg);cursor:pointer;}
 .rot-tbl{width:100%;border-collapse:collapse;min-width:500px;}
+.rot-tbl.rot-fix{table-layout:fixed;max-width:none}
+.rot-rs{position:absolute;top:0;right:-3px;width:9px;height:100%;cursor:col-resize;z-index:3;user-select:none;touch-action:none}
+.rot-rs:hover,.rot-rs:active{background:rgba(58,107,62,.35)}
 .rot-tbl th{padding:6px 10px;font-size:10px;font-family:'DM Mono',monospace;text-transform:uppercase;color:var(--text3);background:var(--bg2);border:1px solid var(--border);white-space:nowrap;text-align:center;}
 .rot-tbl th.rot-lote{text-align:left;min-width:160px;}.rot-tbl th.rot-camp-act{background:var(--accent-bg);color:var(--accent2);}
 .rot-tbl td{padding:5px 8px;border:1px solid var(--bg3);font-size:12px;vertical-align:middle;}
@@ -459,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v324</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v328</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1008,7 +1011,8 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
           <div class="ms-drop" id="ms-drop-rot-f-lote" style="display:none;position:absolute;top:calc(100% + 2px);left:0;z-index:50;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:6px;max-height:220px;overflow:auto;min-width:180px;box-shadow:0 4px 12px rgba(0,0,0,.15)"></div>
         </div>
         <button class="btn bs bsm" onclick="clearFiltrosRot()">Limpiar</button>
-        <button class="btn bs bsm mla" onclick="campAdminAbrir()">📋 Editar / eliminar campañas</button>
+        <button class="btn bs bsm mla" onclick="rotInformeCliente()" title="Arma un informe prolijo con lo que está filtrado (elegí el cliente arriba) para mostrárselo o mandárselo">📄 Informe para cliente</button>
+        <button class="btn bs bsm" onclick="campAdminAbrir()">📋 Editar / eliminar campañas</button>
         <button class="btn bp bsm" onclick="openModalCampana()">+ Nueva campaña</button>
       </div>
       <div class="card">
@@ -16319,6 +16323,26 @@ function deleteCampana(idx){
 }
 let _rotSort={col:null,dir:1};
 function clearFiltrosRot(){['rot-f-cli','rot-f-cult1','rot-f-cult2','rot-f-campo','rot-f-lote','rot-f-camps'].forEach(id=>msClear(id));_rotSort={col:null,dir:1};renderCampanas();}
+// Ancho de columnas de la tabla de rotación: se arrastra desde el borde del encabezado y queda guardado en este dispositivo
+const ROT_W_DEF={lote:200,def:320};
+function rotAnchos(){let g={};try{g=JSON.parse(localStorage.getItem('agrolotes_rot_w')||'{}')||{};}catch(e){}return Object.assign({},ROT_W_DEF,g);}
+function rotAnchoGuardar(k,w){let g={};try{g=JSON.parse(localStorage.getItem('agrolotes_rot_w')||'{}')||{};}catch(e){}if(w===null)delete g[k];else g[k]=Math.round(w);try{localStorage.setItem('agrolotes_rot_w',JSON.stringify(g));}catch(e){}}
+function rotAnchoAplicar(){
+  const t=document.querySelector('#camp-body table.rot-fix');if(!t)return;const w=rotAnchos();let tot=0;
+  t.querySelectorAll('col').forEach((c,i,all)=>{const k=i===0?'lote':c.dataset.c;const v=i===all.length-1?50:(k==='lote'?w.lote:(w[k]||w.def));c.style.width=v+'px';tot+=v;});
+  t.style.width=tot+'px';
+}
+function rotResizeIni(ev,k){
+  ev.preventDefault();ev.stopPropagation();
+  const t=document.querySelector('#camp-body table.rot-fix');if(!t)return;
+  const w0=rotAnchos(),ini=k==='lote'?w0.lote:(w0[k]||w0.def);
+  const x0=(ev.touches?ev.touches[0].clientX:ev.clientX);
+  const mover=e=>{const x=(e.touches?e.touches[0].clientX:e.clientX);const nw=Math.max(110,Math.min(900,ini+(x-x0)));rotAnchoGuardar(k,nw);rotAnchoAplicar();};
+  const fin=()=>{document.removeEventListener('mousemove',mover);document.removeEventListener('mouseup',fin);document.removeEventListener('touchmove',mover);document.removeEventListener('touchend',fin);document.body.style.userSelect='';};
+  document.body.style.userSelect='none';
+  document.addEventListener('mousemove',mover);document.addEventListener('mouseup',fin);document.addEventListener('touchmove',mover,{passive:false});document.addEventListener('touchend',fin);
+}
+function rotResizeReset(k){rotAnchoGuardar(k,null);rotAnchoAplicar();}
 function rotSortBy(col){if(_rotSort.col===col)_rotSort.dir*=-1;else{_rotSort.col=col;_rotSort.dir=1;}renderCampanas();}
 function initCampActSel(){
   const sel=document.getElementById('camp-activa-sel');if(!sel)return;
@@ -16378,12 +16402,12 @@ function renderCampanas(){
   else if(_rotSort.col==='cliente')filas.sort((a,b)=>a.cli.nombre.localeCompare(b.cli.nombre)*_rotSort.dir);
   else filas.sort((a,b)=>a.cli.nombre.localeCompare(b.cli.nombre)||naturalCmp(a.l.nombre,b.l.nombre));
   const thead='<tr>'
-    +`<th style="cursor:pointer;text-align:left;min-width:180px" onclick="rotSortBy('lote')">Cliente / Lote${sortIcon('lote')}</th>`
-    +camps.map(camp=>`<th class="${camp===campAct?'rot-camp-act':''}" style="min-width:220px">`
+    +`<th style="cursor:pointer;text-align:left;position:relative" onclick="rotSortBy('lote')">Cliente / Lote${sortIcon('lote')}<span class="rot-rs" onmousedown="rotResizeIni(event,'lote')" ontouchstart="rotResizeIni(event,'lote')" ondblclick="rotResizeReset('lote')" onclick="event.stopPropagation()" title="Arrastrá para cambiar el ancho (doble clic: ancho original)"></span></th>`
+    +camps.map(camp=>`<th class="${camp===campAct?'rot-camp-act':''}" style="position:relative">`
       +`<span style="cursor:pointer" onclick="rotSortBy('${camp}')">${camp}${sortIcon(camp)}</span>`
       +` <button class="btn bs bxs" style="padding:0 4px;font-size:9px" onclick="event.stopPropagation();openModalCampana(${DB.campanas.indexOf(camp)})" title="Editar nombre de esta campaña">✏️</button>`
       +`<button class="btn bd bxs" style="padding:0 4px;font-size:9px" onclick="event.stopPropagation();deleteCampana(${DB.campanas.indexOf(camp)})" title="Eliminar esta campaña">✕</button>`
-      +`<br><span style="font-size:9px;font-weight:400;opacity:.7">Cultivo 1 / Cultivo 2da / 🌱 Cobertura</span></th>`).join('')
+      +`<br><span style="font-size:9px;font-weight:400;opacity:.7">Cultivo 1 / Cultivo 2da / 🌱 Cobertura</span><span class="rot-rs" onmousedown="rotResizeIni(event,'${camp}')" ontouchstart="rotResizeIni(event,'${camp}')" ondblclick="rotResizeReset('${camp}')" onclick="event.stopPropagation()" title="Arrastrá para cambiar el ancho (doble clic: ancho original)"></span></th>`).join('')
     +'<th style="width:50px"></th></tr>';
   let prevCli='';
   const tbody=filas.map(({cli,l})=>{
@@ -16424,7 +16448,7 @@ function renderCampanas(){
         body=`<div style="font-size:10px;margin-bottom:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge bg-blue">✂️ ${ps.length} partes</span>${dif?`<span style="color:var(--red,#c0392b)" title="Las partes suman ${sumHa} ha y el lote tiene ${l.ha||0} ha">⚠ suman ${sumHa} ha</span>`:''}<a href="#" onclick="event.preventDefault();openModalPartes('${l.id}','${camp}')">Editar partes</a></div>`
           +ps.map(pt=>`<div style="border-left:3px solid var(--accent);padding-left:6px;margin-bottom:8px"><div style="font-size:11px;font-weight:600;margin-bottom:2px">${hEsc(pt.parteNombre||'Parte')} <span class="muted">(${pt.ha} ha)</span></div>${rotCeldaInner(pt.id,camp,isAct)}</div>`).join('');
       }else body=rotCeldaInner(l.id,camp,isAct)+`<div style="margin-top:4px"><a href="#" onclick="event.preventDefault();openModalPartes('${l.id}','${camp}')" style="font-size:9px;opacity:.55" title="Si en esta campaña el lote tiene más de un cultivo, dividilo en partes con sus hectáreas">✂️ Dividir en partes</a></div>`;
-      return`<td class="${isAct?'rot-camp-act-col':''}" style="min-width:220px">${body}</td>`;
+      return`<td class="${isAct?'rot-camp-act-col':''}">${body}</td>`;
     }).join('');
     const _idsRel=new Set([l.id,..._parteIdsDe(l.id,campAct)]);const nRel=DB.relevamientos.filter(r=>_idsRel.has(r.loteId)&&r.campaña===campAct).length;
     return cliRow+`<tr>
@@ -16434,7 +16458,9 @@ function renderCampanas(){
       <td>${nRel?`<span class="badge bg-blue">${nRel}</span>`:''}</td>
     </tr>`;
   }).join('');
-  cont.innerHTML=`<table class="rot-tbl"><thead>${thead}</thead><tbody>${tbody||'<tr><td colspan="'+(camps.length+2)+'" class="muted" style="text-align:center;padding:20px">Sin resultados</td></tr>'}</tbody></table>`;
+  const _w=rotAnchos(),_cols=`<colgroup><col style="width:${_w.lote}px">${camps.map(c=>`<col data-c="${c}" style="width:${_w[c]||_w.def}px">`).join('')}<col style="width:50px"></colgroup>`;
+  const _tw=_w.lote+camps.reduce((t,c)=>t+(_w[c]||_w.def),0)+50;
+  cont.innerHTML=`<table class="rot-tbl rot-fix" style="width:${_tw}px">${_cols}<thead>${thead}</thead><tbody>${tbody||'<tr><td colspan="'+(camps.length+2)+'" class="muted" style="text-align:center;padding:20px">Sin resultados</td></tr>'}</tbody></table>`;
   setTimeout(()=>{cont.querySelectorAll('select[data-lid]').forEach(sel=>{
     const val=sel.dataset.tipo==='1'?getCultivoDeLote(sel.dataset.lid,sel.dataset.camp):sel.dataset.tipo==='2'?getCultivo2DeLote(sel.dataset.lid,sel.dataset.camp):getCultivoCobDeLote(sel.dataset.lid,sel.dataset.camp);
     if(val){sel.value=val;
@@ -16463,7 +16489,7 @@ function rotTotSortBy(key,col){
   renderRotTotalizador(_rotTotCache.lotes,_rotTotCache.camps);
 }
 // Un color por cultivo (fijo, para reconocerlo de un vistazo en la tabla de rotación)
-const CULT_HUE={'trigo':38,'cebada':78,'girasol':52,'maiz':18,'soja':135,'alfalfa':165,'vicia':285,'avena':100,'centeno':200,'sorgo':8,'colza':60,'carinata':70,'campo natural':110};
+const CULT_HUE={'trigo':26,'cebada':88,'girasol':56,'maiz':6,'soja':135,'alfalfa':165,'vicia':285,'avena':100,'centeno':200,'sorgo':8,'colza':60,'carinata':70,'campo natural':110};
 function cultEstilo(nombre){
   const n=String(nombre||'').replace(/^Barbecho /i,'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   if(!n.trim())return null;
@@ -16479,6 +16505,111 @@ function rotPintar(root){
     if(st){sel.style.background=st.bg;sel.style.borderColor=st.bd;sel.style.borderStyle='solid';sel.style.color=st.fg;sel.style.fontWeight='600';}
     else{sel.style.background='transparent';sel.style.fontWeight='';}
   });
+}
+// ══ INFORME DE ROTACIÓN PARA EL CLIENTE ══ (se arma con lo que está filtrado en Campañas)
+function rotInformeCliente(){
+  const c=_rotTotCache;
+  if(!c||!c.lotes||!c.lotes.length){mostrarSnackbar('Elegí primero el cliente (o los lotes) en los filtros de arriba','red');return;}
+  const lotes=c.lotes;
+  const camps=(c.camps||[]).filter(cp=>lotes.some(l=>getCultivoDeLote(l.id,cp)||getCultivo2DeLote(l.id,cp)||getCultivoCobDeLote(l.id,cp)))
+    .sort((a,b)=>aniosDeCampana(a)[0]-aniosDeCampana(b)[0]);
+  if(!camps.length){mostrarSnackbar('Esos lotes no tienen cultivos cargados en las campañas elegidas','red');return;}
+  const haTot=lotes.reduce((t,l)=>t+(l.ha||0),0);
+  const cliNom=[...new Set(lotes.map(l=>((DB.clientes||[]).find(x=>x.id===l.clienteId)||{}).nombre).filter(Boolean))];
+  const E=x=>hEsc(String(x==null?'':x));
+  const chip=n=>{const st=cultEstilo(n);return st?`<span class="chip" style="background:${st.bg};border-color:${st.bd};color:${st.fg}">${E(n)}</span>`:'';};
+  // 1) barras verticales: un grupo por cultivo, una barra por campaña (mismo color), para ver si sube o baja
+  const sup={},cobSet=new Set();
+  camps.forEach(cp=>{sup[cp]={};lotesExpandCamp(lotes,cp).forEach(l=>{const ha=l.ha||0;
+    [getCultivoDeLote(l.id,cp),getCultivo2DeLote(l.id,cp)].forEach(n=>{if(n)sup[cp][n]=(sup[cp][n]||0)+ha;});
+    const d=getCultivoCobDeLote(l.id,cp);if(d){const k=d;cobSet.add(k);sup[cp]['\u0001'+k]=(sup[cp]['\u0001'+k]||0)+ha;}});});
+  const todos=new Set();camps.forEach(cp=>Object.keys(sup[cp]).forEach(k=>todos.add(k)));
+  const totDe=k=>camps.reduce((t,cp)=>t+(sup[cp][k]||0),0);
+  const ordenados=[...todos].sort((x,y)=>{const cx=x.charAt(0)==='\u0001',cy=y.charAt(0)==='\u0001';return cx-cy||totDe(y)-totDe(x);});
+  const maxHa=Math.max(1,...ordenados.map(k=>Math.max(...camps.map(cp=>sup[cp][k]||0))));
+  const corto=cp=>{const y=aniosDeCampana(cp);return String(y[0]).slice(2)+'/'+String(y[1]).slice(2);};
+  const grupos=ordenados.map(k=>{
+    const esCob=k.charAt(0)==='\u0001',n=esCob?k.slice(1):k,st=cultEstilo(n)||{bd:'#999'};
+    const barras=camps.map((cp,i)=>{const ha=sup[cp][k]||0,h=ha?Math.max(3,ha/maxHa*190):0;
+      const prev=i>0?(sup[camps[i-1]][k]||0):null;let dl='';
+      if(prev!==null&&Math.abs(ha-prev)>=0.5){dl=`<div class="dl ${ha>prev?'up':'dn'}">${ha>prev?'▲':'▼'} ${Math.abs(ha-prev).toFixed(0)}</div>`;}
+      const fondo=esCob?`repeating-linear-gradient(45deg,${st.bd},${st.bd} 4px,#fff 4px,#fff 7px)`:st.bd;
+      return `<div class="col"><div class="vl">${ha?ha.toFixed(0):'—'}</div>${dl}<div class="vb" style="height:${h}px;background:${fondo};border-color:${st.bd}"></div><div class="cl">${corto(cp)}</div></div>`;}).join('');
+    return `<div class="grp"><div class="bars">${barras}</div><div class="gn" style="color:${st.fg||'#333'}">${E(n)}${esCob?' *':''}</div></div>`;
+  }).join('');
+  const campHtml=`<div class="chart"><div class="gr">${grupos}</div></div>
+    <div class="note">Superficie en hectáreas. Cada cultivo tiene su color y una barra por campaña (${camps.map(corto).join(' · ')}); ▲▼ indica cuánto sube o baja respecto de la campaña anterior. Una misma hectárea puede sumar en dos cultivos cuando hay cultivo de segunda.${cobSet.size?' <b>*</b> Cultivo de cobertura o de servicio (barra rayada).':''}</div>`;
+  // 2) tabla de rotación por lote
+  const porCampo={};
+  lotes.forEach(l=>{const k=l.campoId||'';(porCampo[k]=porCampo[k]||[]).push(l);});
+  const celda3=(l,cp)=>{
+    const items=lotesExpandCamp([l],cp);const cob=[],pri=[],seg=[];
+    items.forEach(it=>{const a=getCultivoDeLote(it.id,cp),b=getCultivo2DeLote(it.id,cp),d=getCultivoCobDeLote(it.id,cp);
+      const pre=(items.length>1&&it.parteNombre)?`<div class="pt">${E(it.parteNombre)}</div>`:'';
+      cob.push(pre+(d?'<span class="cob">🌱 '+E(d)+'</span>':'<span class="nd">—</span>'));
+      pri.push(pre+(a?chip(a):'<span class="nd">—</span>'));
+      seg.push(pre+(b?chip(b):'<span class="nd">—</span>'));});
+    return [cob,pri,seg].map((arr,i)=>`<td class="${i===0?'sc ':''}${i===2?'ec':''}">${arr.join('')}</td>`).join('');
+  };
+  const nc=camps.length*3+1;
+  const filas=Object.keys(porCampo).map(k=>{
+    const campo=((DB.campos||[]).find(x=>x.id===k)||{}).nombre||'';
+    const ls=porCampo[k].slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es',{numeric:true}));
+    return `<tr class="cm"><td colspan="${nc}">${E(campo||'Campo')} · ${ls.reduce((t,l)=>t+(l.ha||0),0).toFixed(0)} ha</td></tr>`+
+      ls.map(l=>`<tr><td class="ln">${E(l.nombre)} <small>${(l.ha||0).toFixed(0)} ha</small></td>${camps.map(cp=>celda3(l,cp)).join('')}</tr>`).join('');
+  }).join('');
+  const thead=`<tr><th rowspan="2">Lote</th>${camps.map(cp=>`<th colspan="3" class="cth">${E(cp)}</th>`).join('')}</tr><tr>${camps.map(()=>`<th class="sh sc">🌱 Cobertura / servicio</th><th class="sh">Primera</th><th class="sh ec">Segunda</th>`).join('')}</tr>`;
+  // 3) tortas por campaña (cultivo de primera, de mayor a menor, mismos colores)
+  const torta=cp=>{
+    const m={};let sin=0;lotesExpandCamp(lotes,cp).forEach(l=>{const ha=l.ha||0,a=getCultivoDeLote(l.id,cp);if(a)m[a]=(m[a]||0)+ha;else sin+=ha;});
+    const ent=Object.entries(m).sort((x,y)=>y[1]-x[1]);if(sin>0.5)ent.push(['Sin definir',sin]);
+    const tot=ent.reduce((t,e)=>t+e[1],0)||1,R=62,C=70;let ang=-Math.PI/2,paths='';
+    ent.forEach(([n,ha])=>{const f=ha/tot,col=n==='Sin definir'?'#d5d9d3':(cultEstilo(n)||{bd:'#999'}).bd;
+      if(f>=0.9999){paths+=`<circle cx="${C}" cy="${C}" r="${R}" fill="${col}"/>`;return;}
+      const a2=ang+f*2*Math.PI,x1=C+R*Math.cos(ang),y1=C+R*Math.sin(ang),x2=C+R*Math.cos(a2),y2=C+R*Math.sin(a2);
+      paths+=`<path d="M${C},${C} L${x1.toFixed(2)},${y1.toFixed(2)} A${R},${R} 0 ${f>0.5?1:0} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${col}" stroke="#fff" stroke-width="1.5"/>`;ang=a2;});
+    const leg=ent.map(([n,ha])=>{const col=n==='Sin definir'?'#d5d9d3':(cultEstilo(n)||{bd:'#999'}).bd;return `<div><i style="background:${col}"></i>${E(n)} <b>${ha.toFixed(0)} ha</b> · ${(ha/tot*100).toFixed(0)}%</div>`;}).join('');
+    const extra=(()=>{const m2={},mc={};lotesExpandCamp(lotes,cp).forEach(l=>{const ha=l.ha||0,b=getCultivo2DeLote(l.id,cp),d=getCultivoCobDeLote(l.id,cp);if(b)m2[b]=(m2[b]||0)+ha;if(d)mc[d]=(mc[d]||0)+ha;});
+      const f=(o,t)=>Object.keys(o).length?`<div class="ex">${t}: ${Object.entries(o).sort((x,y)=>y[1]-x[1]).map(([n,h])=>E(n)+' '+h.toFixed(0)+' ha').join(' · ')}</div>`:'';
+      return f(m2,'Segunda')+f(mc,'🌱 Cobertura');})();
+    return `<div class="pie"><div class="pt2">Campaña ${E(cp)}</div><div class="pr"><svg width="140" height="140" viewBox="0 0 140 140">${paths}</svg><div class="pl">${leg}</div></div>${extra}</div>`;
+  };
+  const tortasHtml=`<div class="pies">${camps.map(torta).join('')}</div><div class="note">Cultivo de primera de cada campaña, de mayor a menor superficie. Los de segunda y de cobertura se detallan debajo de cada torta.</div>`;
+  const hoy=new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});
+  const css=`*{box-sizing:border-box}body{font-family:'Segoe UI',Helvetica,Arial,sans-serif;color:#243024;margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pg{max-width:980px;margin:0 auto;padding:28px 34px}
+  .hd{border-bottom:3px solid #3a6b3e;padding-bottom:12px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+  .hd h1{margin:0;font-size:24px;color:#2c5430}.hd .sub{font-size:13px;color:#5c6b5c;margin-top:3px}.hd .fe{font-size:12px;color:#5c6b5c;text-align:right}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#3a6b3e;margin:22px 0 10px}
+  .camp{border:1px solid #d9e2d6;border-radius:10px;padding:12px 16px;margin-bottom:12px;page-break-inside:avoid}.camp h3{margin:0 0 8px;font-size:16px}
+  .bl{margin:9px 0}.bt{font-size:12px;font-weight:700;color:#3d4d3d;margin-bottom:4px}.bt span{font-weight:400;color:#6a786a}
+  .bar{display:flex;height:22px;border-radius:5px;overflow:hidden;background:#eef1ec;border:1px solid #d9e2d6}.bar div{height:100%;border-right:2px solid #fff}.bar div:last-child{border-right:0}
+  .lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;margin-top:5px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  table{width:100%;border-collapse:collapse;font-size:12px}th{background:#3a6b3e;color:#fff;padding:7px 8px;text-align:left;font-size:12px}
+  td{border-bottom:1px solid #e3e9e0;padding:6px 8px;vertical-align:top}.cm td{background:#eef3ec;font-weight:700;color:#2c5430;font-size:12px}.ln{font-weight:600;white-space:nowrap}.ln small{font-weight:400;color:#6a786a}
+  .chart{border:1px solid #d9e2d6;border-radius:10px;padding:16px 12px 10px;overflow-x:auto}.gr{display:flex;align-items:flex-end;gap:26px;min-width:min-content;justify-content:center}
+  .grp{display:flex;flex-direction:column;align-items:center}.bars{display:flex;align-items:flex-end;gap:5px;border-bottom:2px solid #9aa89a;padding:0 6px;min-height:230px}
+  .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:34px}.vb{width:30px;border:1px solid;border-bottom:0;border-radius:4px 4px 0 0}.vl{font-size:11px;font-weight:700;margin-bottom:2px}
+  .dl{font-size:10px;font-weight:700;margin-bottom:2px}.dl.up{color:#2e7d32}.dl.dn{color:#c62828}.cl{position:absolute;margin-top:2px;font-size:10px;color:#5c6b5c}
+  .col{position:relative;padding-bottom:16px}.cl{bottom:0}.gn{font-size:12px;font-weight:700;margin-top:6px;text-align:center;max-width:110px}
+  .pies{display:flex;flex-wrap:wrap;gap:12px}.pie{flex:1;min-width:300px;border:1px solid #d9e2d6;border-radius:10px;padding:10px 14px;page-break-inside:avoid}.pt2{font-weight:700;font-size:14px;margin-bottom:6px}
+  .pr{display:flex;align-items:center;gap:14px}.pl{font-size:11.5px;line-height:1.55}.pl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.ex{font-size:11px;color:#4b5b4b;margin-top:5px}
+  th.cth{text-align:center;border-left:2px solid #fff}th.sh{background:#4f8453;font-size:10.5px;font-weight:600}.sc{border-left:2px solid #c9d6c6}tr:not(.cm) td.ec{}
+  .note{font-size:11px;color:#6a786a;margin:8px 2px 0}
+  .chip{display:inline-block;border:1px solid;border-radius:5px;padding:2px 7px;font-weight:600;font-size:11.5px;margin:1px 2px 1px 0}small{color:#6a786a;font-size:10px;margin-right:4px}.cob{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;color:#3f7a3f;border:1px dashed #6a9c6a;border-radius:5px;padding:2px 7px;margin:1px 2px 1px 0;background:#f3f8f1}.nd{color:#aaa}.pt{font-size:10px;color:#6a786a;margin-top:3px}
+  tr{page-break-inside:avoid}.ft{margin-top:20px;font-size:11px;color:#6a786a;border-top:1px solid #d9e2d6;padding-top:8px}
+  .no-print{position:sticky;top:0;z-index:9;background:#3a6b3e;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;font-family:sans-serif}
+  .no-print button{background:#fff;color:#3a6b3e;border:none;border-radius:6px;padding:8px 16px;font-weight:700;font-size:14px;cursor:pointer}
+  @media print{.no-print{display:none!important}.pg{padding:0}@page{margin:14mm}}`;
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rotación sugerida${cliNom.length===1?' - '+E(cliNom[0]):''}</title><style>${css}</style></head><body>
+  <div class="no-print"><button onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button><span style="font-size:12px;opacity:.9">Se guarda como PDF desde el diálogo de impresión.</span></div>
+  <div class="pg"><div class="hd"><div><h1>Rotación de cultivos sugerida</h1><div class="sub">${E(cliNom.join(' · ')||'—')} · ${lotes.length} lote(s) · ${haTot.toFixed(0)} ha</div></div><div class="fe"><b>Agropciones</b><br>Asesoramiento agronómico<br>${hoy}</div></div>
+  <h2>Superficie por cultivo y campaña</h2>${campHtml}<h2>Visión general de cada campaña</h2>${tortasHtml}
+  <h2>Rotación lote por lote</h2><table><thead>${thead}</thead><tbody>${filas}</tbody></table>
+  <div class="ft">Propuesta de rotación sujeta a ajustes según las condiciones de cada campaña (clima, precios, napas, malezas y estado de cada lote). </div><div class="ft" style="border:0;margin-top:2px;padding-top:0"><b>Cultivo de cobertura o de servicio (🌱):</b> se siembra antes del cultivo principal para proteger el suelo, controlar malezas y aportar materia orgánica; no se cosecha. &nbsp;<b>Segunda:</b> cultivo que se siembra después de cosechar el de primera, dentro de la misma campaña.</div></div></body></html>`;
+  const blob=new Blob([html],{type:'text/html'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+  window._ultInformeRot=html;
 }
 function rotRefrescarTot(){try{rotPintar(document.getElementById('camp-body'));}catch(e){}try{if(_rotTotCache&&_rotTotCache.lotes)renderRotTotalizador(_rotTotCache.lotes,_rotTotCache.camps);}catch(e){}}
 function renderRotTotalizador(lotes,camps){
