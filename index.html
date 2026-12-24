@@ -462,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v330</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v331</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -10103,7 +10103,10 @@ function _gdEstado(o){DB.driveVideos={...(DB.driveVideos||{}),...o,_m:Date.now()
 function gdConfigurado(){const c=gdCfg();return !!(c.url&&c.clave);}
 function _gdPost(obj){
   const c=gdCfg();
-  return fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...obj,clave:c.clave})}).then(r=>r.json());
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const ms=obj&&obj.accion==='subir'?240000:30000;
+  const tm=ctl?setTimeout(()=>ctl.abort(),ms):null;
+  return fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...obj,clave:c.clave}),signal:ctl?ctl.signal:undefined}).then(r=>r.json()).catch(e=>{throw (e&&e.name==='AbortError')?new Error('se cortó por tiempo (señal lenta): se reintenta'):e;}).finally(()=>{if(tm)clearTimeout(tm);});
 }
 function _blobB64(blob){return new Promise((ok,mal)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=()=>mal(new Error('No pude leer el video'));fr.readAsDataURL(blob);});}
 // ── Configuración (una sola vez; se comparte entre tus equipos) ──
@@ -10139,12 +10142,14 @@ function _vidMarcarSubido(id,driveId){
   (_relevAdj||[]).forEach(a=>{if(a.id===id&&a.tipo==='vidsub')mut(a);});
 }
 // Sube los videos que esperan (en segundo plano cuando hay señal, o con el botón "Subir ahora")
+let _gdBusyTs=0;
 async function vidSubirAhora(manual){
+  if(_gdBusy&&Date.now()-_gdBusyTs>300000)_gdBusy=false; // si quedó trabado más de 5 min, se libera
   if(_gdBusy)return;
   const pend=_vidPendientes();if(!pend.length){if(manual)mostrarSnackbar('No hay videos esperando','blue');return;}
   if(!gdConfigurado()){if(manual!==false)gdCfgAbrir();return;}
   if(navigator.onLine===false){if(manual)mostrarSnackbar('Sin internet: quedan guardados en el celu y se suben cuando haya señal','amber');return;}
-  _gdBusy=true;let ok=0,sinCopia=0,falla='';
+  _gdBusy=true;_gdBusyTs=Date.now();let ok=0,sinCopia=0,falla='',seguidas=0;
   try{
     for(const a of pend){
       const m=await idbGet('v-'+a.id);
@@ -10154,7 +10159,7 @@ async function vidSubirAhora(manual){
         const driveId=await _gdSubirBlob(m.blob,(a.nombre||'Video')+' · '+(a.id.slice(-5))+(/mp4/.test(m.mime||'')?'.mp4':'.webm'),m.mime);
         _vidMarcarSubido(a.id,driveId);await idbDel('v-'+a.id);ok++;save();_gdEstado({ultimoOk:Date.now(),error:null});
         try{_adjRender();}catch(e){}
-      }catch(e){falla=e.message||'No se pudo subir';_gdEstado({error:{msg:falla.slice(0,160),ts:Date.now()}});break;}
+              seguidas=0;}catch(e){falla=e.message||'No se pudo subir';_gdEstado({error:{msg:falla.slice(0,160),ts:Date.now()}});if(++seguidas>=2)break;}
     }
     if(ok)mostrarSnackbar('✅ '+ok+' video'+(ok>1?'s':'')+' en tu Drive de videos'+(sinCopia?' · '+sinCopia+' están en otro equipo':''),'green');
     if(falla)mostrarSnackbar('🎥 '+falla+' (queda pendiente, se reintenta)','amber');
@@ -10187,6 +10192,16 @@ function _vidAvisoRender(){
   const cfgOk=gdConfigurado();
   const html=n?`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--rl);padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:13px">🎥 <strong>${n}</strong> video${n>1?'s esperan':' espera'} para subir a tu Drive${cfgOk?'':' — falta conectar Drive'}</div><button type="button" class="btn bp bxs" onclick="${cfgOk?'vidSubirAhora(true)':'gdCfgAbrir()'}">${cfgOk?'⏫ Subir ahora':'🔗 Conectar'}</button></div>`:'';
   ['rap-vidaviso','rap-vidaviso-sel'].forEach(i=>{const b=document.getElementById(i);if(b)b.innerHTML=html;});
+  if(n)_vidAvisoDetalle();
+}
+async function _vidAvisoDetalle(){
+  try{
+    const pend=_vidPendientes();let enOtro=0;
+    for(const a of pend){const m=await idbGet('v-'+a.id);if(!m||!m.blob)enOtro++;}
+    const c=DB.driveVideos||{};const err=c.error&&(!c.ultimoOk||c.ultimoOk<c.error.ts)?c.error.msg:'';
+    const extra=(enOtro?`<div style="font-size:11.5px;margin-top:4px">📱 ${enOtro===pend.length?'Estos videos están':enOtro+' están'} en el celu donde se grabaron: abrí AgroLotes ahí con señal y se suben solos.</div>`:'')+(err?`<div style="font-size:11.5px;margin-top:4px;color:var(--red)">⚠️ Último error de subida: ${hEsc(err)}</div>`:'');
+    ['rap-vidaviso','rap-vidaviso-sel'].forEach(i=>{const b=document.getElementById(i);if(b&&extra&&b.firstElementChild&&!b.querySelector('.vid-det'))b.firstElementChild.insertAdjacentHTML('afterend','<div class="vid-det" style="margin:-6px 0 10px;padding:0 10px">'+extra+'</div>');});
+  }catch(e){}
 }
 // ── Grabador ──
 let _vrStream=null,_vrRec=null,_vrChunks=[],_vrT0=0,_vrTim=null,_vrBlob=null,_vrMime='',_vrDur=0;
@@ -10280,9 +10295,11 @@ function _mediaBorrarNube(id,tipo){try{const p=_mediaDoc(id,tipo).delete();if(p&
 function _mediaUsados(){
   const s=new Set(_adjCompletos());_relevAdj.forEach(a=>s.add(a.id));return s;
 }
+let _mediaBusyTs=0,_mediaUltErr='';
 async function _mediaSubir(){
+  if(_mediaBusy&&Date.now()-_mediaBusyTs>240000)_mediaBusy=false;
   if(_mediaBusy)return;
-  _mediaBusy=true;
+  _mediaBusy=true;_mediaBusyTs=Date.now();
   try{
     const todos=(await idbAll()).filter(m=>m.tipo!=='video');
     const usados=_mediaUsados();
@@ -10292,16 +10309,22 @@ async function _mediaSubir(){
     }
     const pend=todos.filter(m=>!m.subido&&usados.has(m.id));
     _mediaPend=pend.length;_mediaPintar();
+    pend.sort((a,b)=>(a.data||'').length-(b.data||'').length); // primero lo liviano
+    let seguidas=0;
     for(const m of pend){
       if(navigator.onLine===false)break;
+      _mediaBusyTs=Date.now();
       try{
         await Promise.race([
           _mediaDoc(m.id,m.tipo).set({data:m.data,w:m.w||0,h:m.h||0,dur:m.dur||0,mime:m.mime||'',ts:m.ts||Date.now(),v:2}),
-          new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),25000))
+          new Promise((_,no)=>setTimeout(()=>no(new Error('tardó demasiado (señal lenta)')),60000))
         ]);
-        m.subido=true;await idbPut(m);
+        m.subido=true;delete m.err;await idbPut(m);seguidas=0;_mediaUltErr='';
         _mediaPend=Math.max(0,_mediaPend-1);_mediaPintar();
-      }catch(e){break;}
+      }catch(e){
+        _mediaUltErr=(e&&e.message)||'error';m.err=_mediaUltErr;m.intentos=(m.intentos||0)+1;try{await idbPut(m);}catch(e2){}
+        if(++seguidas>=3)break; // sin señal de verdad: se reintenta en unos segundos
+      }
     }
   }catch(e){console.warn('media',e);}
   _mediaBusy=false;
@@ -10537,7 +10560,7 @@ async function adjEscuchar(id){
   const box=document.getElementById('adj-au-'+id);if(!box)return;
   box.innerHTML='<span class="muted" style="font-size:11px">Cargando...</span>';
   const m=await _mediaCargar(id,'audio');
-  if(!m){box.innerHTML=`<button type="button" class="btn bs bxs" onclick="adjEscuchar('${id}')">⏳ Todavía no llegó · reintentar</button>`;return;}
+  if(!m){box.innerHTML=`<button type="button" class="btn bs bxs" onclick="adjEscuchar('${id}')">⏳ Todavía no llegó · reintentar</button><div class="muted" style="font-size:11px;margin-top:3px">Sigue en el celu donde se grabó: abrí AgroLotes ahí, con señal, y esperá a que no diga «por subir».</div>`;return;}
   box.innerHTML=`<audio controls autoplay src="${m.data}" style="height:32px;max-width:100%"></audio>`;
 }
 function _adjRender(){
