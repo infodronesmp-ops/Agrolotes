@@ -462,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v328</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v330</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -7989,7 +7989,22 @@ function pendFilaRevisar(q){
 
 // ══ RELEVAMIENTO RÁPIDO (celu): elegir lote → foto / audio / video → guardar. Se completa después en la compu. ══
 let _rapLote=null;
-function rapCultivo(l){try{return getCultivoDeLote(l.id,campDeLote(l))||'';}catch(e){return '';}}
+function rapCultivo(l){
+  try{
+    const camp=campDeLote(l),roles=cultivosRolDeLote(l.id,camp).filter(r=>r.rol!=='cob');
+    const SIE=_sitMapa(l.id,camp,'Siembra'),COS=_sitMapa(l.id,camp,'Cosecha');
+    const real=a=>!!(a&&a.fechaRealizacion);
+    const sembrado=k=>(SIE[k]||[]).some(real),cosechado=k=>(COS[k]||[]).some(real);
+    const cult=r=>r&&r.cultivo;
+    // 1) el que está sembrado y todavía sin cosechar  2) el próximo por sembrar (aunque la 1ª ya se cosechó)  3) el primero cargado
+    const noBarb=roles.filter(r=>!esBarbecho(r.cultivo));
+    const pie=noBarb.find(r=>sembrado(r.rol)&&!cosechado(r.rol));
+    if(pie)return cult(pie);
+    const por=noBarb.find(r=>!cosechado(r.rol));
+    if(por)return cult(por);
+    return getCultivoDeLote(l.id,camp)||'';
+  }catch(e){try{return getCultivoDeLote(l.id,campDeLote(l))||'';}catch(e2){return '';}}
+}
 function rapIniciar(){
   if(_rapLote&&document.getElementById('rap-carga').style.display!=='none'){return;} // quedó a medias: se retoma
   rapMostrarSel();
@@ -8511,10 +8526,48 @@ function rapDiagSN(v){_rapDiagSN=(_rapDiagSN===v)?'':v;if(v==='no')_rapDiag=[];_
 function rapDiagInt(i,n){if(_rapDiag[i]){_rapDiag[i].densidad=(_rapDiag[i].densidad===n)?'':n;if(_rapDiag[i].densidad==='Alta'&&!_rapProblema){_rapProblema=true;_rapProbPintar();mostrarSnackbar('Intensidad Alta: se marcó como ⚠️ problema','amber');}_rapEstructPintar();_rapPersist();}}
 function rapDiagQuitar(i){_rapDiag.splice(i,1);_rapEstructPintar();_rapPersist();}
 function rapProbTipo(t){const i=_rapProbTipos.indexOf(t);if(i>=0)_rapProbTipos.splice(i,1);else _rapProbTipos.push(t);_rapEstructPintar();_rapPersist();}
+function _cultKey(c){return String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^barbecho\s+/,'').trim().split(/[\s(]/)[0];}
+// Puntaje de coincidencia: más alto = mejor. 0 = no coincide.
+function _dgNorm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ ]+/g,' ').replace(/\s+/g,' ').trim();}
+function _dgDist(a,b){ // Damerau-Levenshtein con tope 2
+  if(Math.abs(a.length-b.length)>2)return 3;
+  const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];}for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+    const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);}
+  return d[a.length][b.length];
+}
+function _diagScore(q,m){
+  const qs=_dgNorm(q).split(' ').filter(Boolean);if(!qs.length)return 1;
+  const campos=[m.comun,m.cientifico].map(_dgNorm).filter(Boolean);let best=0;
+  campos.forEach(txt=>{
+    const ws=txt.split(' ');let tot=0,ok=true;
+    for(const t of qs){
+      let s=0;
+      for(const w of ws){
+        if(w.startsWith(t))s=Math.max(s,t.length>=w.length?10:8);
+        else if(w.includes(t)&&t.length>=2)s=Math.max(s,5);
+        else if(t.length>=3){ // letra de más / de menos / cambiada: se compara con el comienzo de la palabra
+          const lim=t.length>=7?2:1,pre=w.slice(0,t.length),dd=Math.min(_dgDist(t,w),_dgDist(t,pre),_dgDist(t,w.slice(0,t.length+1)));
+          if(dd<=lim)s=Math.max(s,3);
+        }
+      }
+      if(!s&&t.length>=3&&txt.replace(/ /g,'').includes(t))s=2;
+      if(!s){ok=false;break;}
+      tot+=s;
+    }
+    if(ok)best=Math.max(best,tot+(txt.startsWith(qs[0])?2:0));
+  });
+  return best;
+}
 function _rapSugeridos(){
   const m=new Map();
+  const _l0=_findLote(x=>x.id===_rapLote),_c0=_l0?_cultKey(rapCultivo(_l0)):'';
   (DB.relevamientos||[]).filter(r=>r.loteId===_rapLote&&!r.borrado&&r.id!==_rapRelevId).forEach(r=>(r.malezas||[]).forEach(x=>{
-    if(!x.nombre)return;const e=m.get(x.nombre)||{nombre:x.nombre,categoria:x.categoria||catDeM(x),n:0,ult:''};
+    if(!x.nombre)return;
+    // Malezas: son del lote y quedan siempre. Plagas / enfermedades: solo se ofrecen si se relevó el mismo cultivo (no ocupan lugar al cambiar de cultivo).
+    if((x.categoria||catDeM(x))!=='Maleza'&&_cultKey(r.cultivo)!==_c0)return;
+    const e=m.get(x.nombre)||{nombre:x.nombre,categoria:x.categoria||catDeM(x),n:0,ult:''};
     e.n++;if((r.fecha||'')>e.ult)e.ult=r.fecha||'';m.set(x.nombre,e);}));
   return [...m.values()].sort((a,b)=>b.n-a.n||b.ult.localeCompare(a.ult)).slice(0,10);
 }
@@ -8533,7 +8586,7 @@ function rapDiagPicker(){
   let cat='';
   const pintar=()=>{
     const q=(document.getElementById('rdp-q').value||'').trim().toLowerCase();
-    const lista=(DB.malezas||[]).filter(m=>!m.borrado&&(!cat||(m.categoria||'Maleza')===cat)&&(!q||(m.cientifico||'').toLowerCase().includes(q)||(m.comun||'').toLowerCase().includes(q))).sort((a,b)=>(a.comun||a.cientifico||'').localeCompare(b.comun||b.cientifico||''));
+    const lista=(DB.malezas||[]).filter(m=>!m.borrado&&(!cat||(m.categoria||'Maleza')===cat)).map(m=>({m,sc:q?_diagScore(q,m):0})).filter(x=>!q||x.sc>0).sort((a,b)=>(b.sc-a.sc)||(a.m.comun||a.m.cientifico||'').localeCompare(b.m.comun||b.m.cientifico||'')).map(x=>x.m);
     // Crear nuevo: arriba, pegado al buscador (no queda tapado por el teclado)
     document.getElementById('rdp-new').innerHTML=(!q)?`<div style="font-size:12px;margin-bottom:6px;color:var(--text2,#666)">➕ ¿No está en la lista? <strong>Escribí el nombre arriba</strong> y elegí qué es para crearlo en el momento.</div>`:(q&&!lista.some(m=>(m.comun||m.cientifico||'').toLowerCase()===q))
       ?`<div style="background:var(--accent-bg);border-radius:8px;padding:8px;margin-bottom:6px"><div style="font-size:12px;margin-bottom:5px">¿No está? Crear «<strong>${hEsc(q)}</strong>» como:</div>`+categoriasDiag().map(c=>`<button type="button" data-new="${hEsc(c.nombre)}" class="btn bs" style="padding:9px 12px;margin:0 6px 6px 0" style="margin:0 5px 4px 0">${c.icono} ${hEsc(c.nombre)}</button>`).join('')+`<div class="muted" style="font-size:11px">Queda en el catálogo y en Para revisar para completar el nombre científico.</div></div>`:'';
@@ -10269,9 +10322,13 @@ async function _mediaCargar(id,tipo){ // 1) del celu, 2) de la nube (y se guarda
     return {data:d.data,dur:d.dur||0,subido:true};
   }catch(e){return null;}
 }
-window.addEventListener('online',()=>setTimeout(_mediaSubir,1500));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(_mediaSubir,1500);});
-setInterval(()=>{if(navigator.onLine!==false)_mediaSubir();},30000);
+window.addEventListener('online',()=>{_mediaSubir();setTimeout(_mediaSubir,3000);});
+window.addEventListener('pageshow',()=>{_mediaSubir();});
+window.addEventListener('focus',()=>{_mediaSubir();});
+try{if(navigator.connection&&navigator.connection.addEventListener)navigator.connection.addEventListener('change',()=>{if(navigator.onLine!==false)_mediaSubir();});}catch(e){}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){} // que el celu no borre los audios/fotos pendientes por falta de espacio
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){_mediaSubir();setTimeout(_mediaSubir,2000);}});
+setInterval(()=>{if(navigator.onLine!==false)_mediaSubir();},15000);
 setTimeout(()=>{_mediaSubir();},4000);
 // ── Edición ──
 function _adjInit(editId){
@@ -11030,7 +11087,13 @@ function saveRelev(){
   }
   const esNuevo=!_editRelevId;
   if(esNuevo&&!tid&&window._relevLigarActId){const aa=DB.actividades.find(x=>x.id===window._relevLigarActId);if(aa)aa.relevId=obj.id;}
-  if(_editRelevId){const i=DB.relevamientos.findIndex(r=>r.id===_editRelevId);if(i>=0)DB.relevamientos[i]={...DB.relevamientos[i],...obj};else DB.relevamientos.push(obj);}
+  if(_editRelevId){const i=DB.relevamientos.findIndex(r=>r.id===_editRelevId);
+    // Si cambió el lote, las actividades que salieron de este relevamiento (la Aplicación que arma la OT, etc.) se mudan con él
+    const _antes=i>=0?DB.relevamientos[i]:null;
+    if(_antes&&_antes.loteId&&obj.loteId&&_antes.loteId!==obj.loteId){
+      (DB.actividades||[]).filter(a=>a.relevId===_editRelevId&&!a.borrado).forEach(a=>{a.loteId=obj.loteId;a.clienteId=obj.clienteId;a.campoId=obj.campoId;a._m=Date.now();});
+    }
+    if(i>=0)DB.relevamientos[i]={...DB.relevamientos[i],...obj};else DB.relevamientos.push(obj);}
   else DB.relevamientos.push(obj);
   if(!tid){try{_pvAplicarRelev(obj.id);}catch(e){}}
   // Si este lote tenía un "Relevamiento programado" (Actividad pendiente, sin
@@ -11158,16 +11221,18 @@ function duplicarRelev(id){
 // actividades, para que un alta/baja/restauración se vea al toque sin tener
 // que cambiar de pestaña y volver a entrar.
 function refrescarVistasActividad(){
+  // Solo se re-dibuja lo que se está viendo: las demás pantallas se arman solas al entrar (navTo). Así guardar desde el celu no se cuelga.
+  const vis=id=>{const e=document.getElementById(id);return !!(e&&e.offsetParent!==null);};
   try{if(document.getElementById('page-vistas-mes')?.classList.contains('active'))renderVistasMes();_vmesSideBadge();}catch(e){}
-  if(document.getElementById('relev-body'))renderRelev();
-  renderDashboard();
+  if(vis('relev-body'))renderRelev();
+  if(document.getElementById('page-dashboard')?.classList.contains('active'))renderDashboard();
   if(typeof updateSelBar==='function')updateSelBar();
-  if(document.getElementById('plan-body'))renderPlanificacion();
-  if(document.getElementById('cal-body'))renderCalendario();
-  if(document.getElementById('act-m-body'))renderActividadesMaster();
-  if(document.getElementById('lote-detail-content')&&_loteDetailCtx)renderLoteDetail(_loteDetailCtx.loteId,_loteDetailCtx.cliId,_loteDetailCtx.campoId);
-  if(document.getElementById('papelera-body'))renderPapelera();
-  if(document.getElementById('tr-body'))renderTareasRecurrentes();
+  if(vis('plan-body'))renderPlanificacion();
+  if(vis('cal-body'))renderCalendario();
+  if(vis('act-m-body'))renderActividadesMaster();
+  if(vis('lote-detail-content')&&_loteDetailCtx)renderLoteDetail(_loteDetailCtx.loteId,_loteDetailCtx.cliId,_loteDetailCtx.campoId);
+  if(vis('papelera-body'))renderPapelera();
+  if(vis('tr-body'))renderTareasRecurrentes();
   actualizarCampanitaTareas();
 }
 function deleteRelev(id,onDone){
@@ -14435,7 +14500,8 @@ function vDuplicar(kind,id){
 function duplicarActividad(id){
   const a=DB.actividades.find(x=>x.id===id);if(!a)return;
   if(a.tipo==='Siembra'||a.tipo==='Cosecha'){mostrarSnackbar('Un lote tiene una sola '+a.tipo.toLowerCase()+' por cultivo: no se duplica. Si es otro cultivo, cargala nueva.','amber');return;}
-  const copia={...a,id:uid(),estado:'Pendiente',fechaRealizacion:null,relevId:null,createdAt:Date.now(),corto:nextActCodigo(),datos:{...(a.datos||{})}};
+  const copia={...a,id:uid(),estado:'Pendiente',fechaRealizacion:null,relevId:null,createdAt:Date.now(),corto:nextActCodigo(),datos:{...(a.datos||{})},productos:(a.productos||[]).map(p=>({...p})),diagnostico:(a.diagnostico||[]).map(m=>({...m})),historial:[]};
+  delete copia._m;
   DB.actividades.push(copia);
   save();
   mostrarSnackbar('✅ Actividad duplicada — ajustá lote/fechas si hace falta');
