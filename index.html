@@ -462,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v331</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v332</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -10106,7 +10106,7 @@ function _gdPost(obj){
   const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
   const ms=obj&&obj.accion==='subir'?240000:30000;
   const tm=ctl?setTimeout(()=>ctl.abort(),ms):null;
-  return fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...obj,clave:c.clave}),signal:ctl?ctl.signal:undefined}).then(r=>r.json()).catch(e=>{throw (e&&e.name==='AbortError')?new Error('se cortó por tiempo (señal lenta): se reintenta'):e;}).finally(()=>{if(tm)clearTimeout(tm);});
+  return fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...obj,clave:c.clave}),signal:ctl?ctl.signal:undefined}).then(r=>{if(!r.ok)throw new Error('Drive respondió código '+r.status);return r.text();}).then(t=>{try{return JSON.parse(t);}catch(e){throw new Error('Drive respondió una página en vez de datos: el programa de Drive tiene que estar implementado con acceso «Cualquier persona»');}}).catch(e=>{if(e&&e.name==='AbortError')throw new Error('se cortó por tiempo (señal lenta): se reintenta');if(e&&/Failed to fetch|NetworkError|Load failed/i.test(e.message||''))throw new Error('no pude comunicarme con Drive (sin acceso a la dirección o bloqueo del navegador)');throw e;}).finally(()=>{if(tm)clearTimeout(tm);});
 }
 function _blobB64(blob){return new Promise((ok,mal)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=()=>mal(new Error('No pude leer el video'));fr.readAsDataURL(blob);});}
 // ── Configuración (una sola vez; se comparte entre tus equipos) ──
@@ -10142,7 +10142,7 @@ function _vidMarcarSubido(id,driveId){
   (_relevAdj||[]).forEach(a=>{if(a.id===id&&a.tipo==='vidsub')mut(a);});
 }
 // Sube los videos que esperan (en segundo plano cuando hay señal, o con el botón "Subir ahora")
-let _gdBusyTs=0;
+let _gdBusyTs=0,_gdVivo=null,_gdVivoT=null;
 async function vidSubirAhora(manual){
   if(_gdBusy&&Date.now()-_gdBusyTs>300000)_gdBusy=false; // si quedó trabado más de 5 min, se libera
   if(_gdBusy)return;
@@ -10155,6 +10155,9 @@ async function vidSubirAhora(manual){
       const m=await idbGet('v-'+a.id);
       if(!m||!m.blob){sinCopia++;continue;} // se grabó en otro equipo: ese equipo lo tiene que subir
       mostrarSnackbar('⏫ Subiendo video '+(ok+1)+' de '+pend.length+'…','blue');
+      _gdVivo={ini:Date.now(),n:ok+1,t:pend.length,mb:((m.blob.size||0)/1048576).toFixed(1)};
+      if(!_gdVivoT)_gdVivoT=setInterval(()=>{try{_vidAvisoRender();}catch(e){}},2000);
+      try{_vidAvisoRender();}catch(e){}
       try{
         const driveId=await _gdSubirBlob(m.blob,(a.nombre||'Video')+' · '+(a.id.slice(-5))+(/mp4/.test(m.mime||'')?'.mp4':'.webm'),m.mime);
         _vidMarcarSubido(a.id,driveId);await idbDel('v-'+a.id);ok++;save();_gdEstado({ultimoOk:Date.now(),error:null});
@@ -10164,7 +10167,7 @@ async function vidSubirAhora(manual){
     if(ok)mostrarSnackbar('✅ '+ok+' video'+(ok>1?'s':'')+' en tu Drive de videos'+(sinCopia?' · '+sinCopia+' están en otro equipo':''),'green');
     if(falla)mostrarSnackbar('🎥 '+falla+' (queda pendiente, se reintenta)','amber');
   }catch(e){mostrarSnackbar('🎥 '+(e.message||'No se pudo subir'),'red');}
-  _gdBusy=false;
+  _gdBusy=false;_gdVivo=null;if(_gdVivoT){clearInterval(_gdVivoT);_gdVivoT=null;}
   try{_vidAvisoRender();}catch(e){}
   try{badgeRevisarProgramar(500);}catch(e){}
 }
@@ -10199,8 +10202,9 @@ async function _vidAvisoDetalle(){
     const pend=_vidPendientes();let enOtro=0;
     for(const a of pend){const m=await idbGet('v-'+a.id);if(!m||!m.blob)enOtro++;}
     const c=DB.driveVideos||{};const err=c.error&&(!c.ultimoOk||c.ultimoOk<c.error.ts)?c.error.msg:'';
-    const extra=(enOtro?`<div style="font-size:11.5px;margin-top:4px">📱 ${enOtro===pend.length?'Estos videos están':enOtro+' están'} en el celu donde se grabaron: abrí AgroLotes ahí con señal y se suben solos.</div>`:'')+(err?`<div style="font-size:11.5px;margin-top:4px;color:var(--red)">⚠️ Último error de subida: ${hEsc(err)}</div>`:'');
-    ['rap-vidaviso','rap-vidaviso-sel'].forEach(i=>{const b=document.getElementById(i);if(b&&extra&&b.firstElementChild&&!b.querySelector('.vid-det'))b.firstElementChild.insertAdjacentHTML('afterend','<div class="vid-det" style="margin:-6px 0 10px;padding:0 10px">'+extra+'</div>');});
+    const viv=_gdVivo?`<div style="font-size:12px;margin-top:4px;color:var(--blue,#1a5fb4)">⏫ Subiendo video ${_gdVivo.n} de ${_gdVivo.t} (${_gdVivo.mb} MB)… lleva ${Math.round((Date.now()-_gdVivo.ini)/1000)} s. Puede tardar hasta 4 min: no cierres la app.</div>`:'';
+    const extra=viv+(enOtro&&!_gdVivo?`<div style="font-size:11.5px;margin-top:4px">📱 ${enOtro===pend.length?'Estos videos están':enOtro+' están'} en el celu donde se grabaron: abrí AgroLotes ahí con señal y se suben solos.</div>`:'')+(err?`<div style="font-size:11.5px;margin-top:4px;color:var(--red)">⚠️ Último error de subida: ${hEsc(err)}</div>`:'');
+    ['rap-vidaviso','rap-vidaviso-sel'].forEach(i=>{const b=document.getElementById(i);if(b&&extra&&b.firstElementChild){b.querySelectorAll('.vid-det').forEach(x=>x.remove());}if(b&&extra&&b.firstElementChild)b.firstElementChild.insertAdjacentHTML('afterend','<div class="vid-det" style="margin:-6px 0 10px;padding:0 10px">'+extra+'</div>');});
   }catch(e){}
 }
 // ── Grabador ──
