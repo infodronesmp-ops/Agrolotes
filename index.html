@@ -462,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v337</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v338</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -10635,9 +10635,20 @@ function _adjAuHtml(){
   const e=_adjAu.el;const f=x=>{x=Math.max(0,Math.round(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0');};
   return `<span class="adj-ctl" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn bp bxs" onclick="adjAuPausa()">${e.paused?'▶ Seguir':'⏸ Pausar'}</button><button type="button" class="btn bs bxs" onclick="adjAuStop()">⏹ Frenar</button><span class="adj-t muted" style="font-size:11px">${f(e.currentTime)} / ${f(e.duration)}</span></span>`;
 }
+// El mismo audio puede estar dibujado dos veces (en la lista de fondo y en la ventana que estás editando): se usa la que se ve, y si hay ventana abierta, la de la ventana.
+function _adjAuCaja(id,click){
+  const c=[...document.querySelectorAll('[id="adj-au-'+id+'"]')];
+  if(click&&c.includes(click)&&click.isConnected)return click;
+  const vis=c.filter(x=>x.offsetParent!==null);
+  return vis.find(x=>x.closest('.mo.open'))||vis[vis.length-1]||null;
+}
 function _adjAuPintar(){
   if(!_adjAu)return;
-  const box=document.getElementById('adj-au-'+_adjAu.id);if(!box)return;
+  let box=_adjAu.box&&_adjAu.box.isConnected&&_adjAu.box.offsetParent!==null?_adjAu.box:null;
+  if(!box&&_adjAu.box&&_adjAu.box.isConnected){adjAuStop();return;} // la pantalla donde estaba se cerró: el audio se corta
+  if(!box)box=_adjAuCaja(_adjAu.id);
+  if(!box){adjAuStop();return;} // ya no hay pantalla con botones (se cerró la ventana): se corta, no queda sonando en el aire
+  _adjAu.box=box;
   const c=box.querySelector('.adj-ctl');
   if(!c){box.innerHTML=_adjAuHtml();return;}
   const e=_adjAu.el;const b=c.querySelector('button');
@@ -10650,11 +10661,11 @@ function adjAuStop(){
   if(!_adjAu)return;
   const a=_adjAu;_adjAu=null;
   try{a.el.pause();a.el.removeAttribute('src');a.el.load();}catch(e){}
-  const box=document.getElementById('adj-au-'+a.id);
-  if(box)box.innerHTML=a.orig||`<button type="button" class="btn bs bxs" onclick="adjEscuchar('${a.id}')">▶ Escuchar</button>`;
+  document.querySelectorAll('[id="adj-au-'+a.id+'"]').forEach(b=>{if(b.querySelector('.adj-ctl'))b.innerHTML=a.orig||`<button type="button" class="btn bs bxs" onclick="adjEscuchar('${a.id}')">▶ Escuchar</button>`;});
 }
 async function adjEscuchar(id){
-  const box=document.getElementById('adj-au-'+id);if(!box)return;
+  let click=null;try{const t=window.event&&window.event.target;if(t&&t.closest)click=t.closest('[id="adj-au-'+id+'"]');}catch(e){}
+  const box=_adjAuCaja(id,click);if(!box)return;
   if(_adjAu){ // al arrancar otro, se frena el anterior
     if(_adjAu.id===id){adjAuPausa();return;}
     adjAuStop();
@@ -10664,7 +10675,7 @@ async function adjEscuchar(id){
   const m=await _mediaCargar(id,'audio');
   if(!m){box.innerHTML=`<button type="button" class="btn bs bxs" onclick="adjEscuchar('${id}')">⏳ Todavía no llegó · reintentar</button><div class="muted" style="font-size:11px;margin-top:3px">Sigue en el celu donde se grabó: abrí AgroLotes ahí, con señal, y esperá a que no diga «por subir».</div>`;return;}
   const el=new Audio(m.data);
-  _adjAu={id,el,orig};
+  _adjAu={id,el,orig,box};
   el.addEventListener('ended',()=>{if(_adjAu&&_adjAu.el===el)adjAuStop();});
   el.addEventListener('error',()=>{if(_adjAu&&_adjAu.el===el){mostrarSnackbar('No pude reproducir ese audio','amber');adjAuStop();}});
   box.innerHTML=_adjAuHtml();
