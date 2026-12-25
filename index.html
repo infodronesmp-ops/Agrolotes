@@ -462,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v335</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v337</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1943,7 +1943,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
         </div>
         <div class="field" style="background:var(--accent-bg);border:1px solid var(--accent);border-radius:var(--r);padding:10px">
           <label style="color:var(--accent2);font-weight:700">📌 Fecha de realización</label>
-          <input type="date" id="act-fecha-real" class="fi">
+          <input type="date" id="act-fecha-real" class="fi" onchange="actRolPorFecha()">
           <span class="muted" style="font-size:10px;display:block;margin-top:3px">La fecha real en la que se hizo — puede ser cualquier fecha para atrás. <strong>Con fecha cargada queda Realizada; sin fecha, Pendiente.</strong></span>
         </div>
         <div class="field" style="margin-top:4px">
@@ -10628,12 +10628,47 @@ async function adjVer(id){
   o.innerHTML=`<img src="${m.data}" style="max-width:100%;max-height:100%;border-radius:6px"><span style="position:absolute;top:10px;right:16px;color:#fff;font-size:26px">✕</span><a href="${m.data}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#fff;color:#222;border-radius:20px;padding:7px 14px;font-size:13px;text-decoration:none">↗ Abrir en otra pestaña (para guardarla)</a>`;
   o.onclick=()=>o.remove();document.body.appendChild(o);
 }
+// Reproductor de notas de voz con botones claros: ⏸ Pausar / ▶ Seguir y ⏹ Frenar (un solo audio a la vez)
+let _adjAu=null;
+function _adjAuHtml(){
+  if(!_adjAu)return '';
+  const e=_adjAu.el;const f=x=>{x=Math.max(0,Math.round(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0');};
+  return `<span class="adj-ctl" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn bp bxs" onclick="adjAuPausa()">${e.paused?'▶ Seguir':'⏸ Pausar'}</button><button type="button" class="btn bs bxs" onclick="adjAuStop()">⏹ Frenar</button><span class="adj-t muted" style="font-size:11px">${f(e.currentTime)} / ${f(e.duration)}</span></span>`;
+}
+function _adjAuPintar(){
+  if(!_adjAu)return;
+  const box=document.getElementById('adj-au-'+_adjAu.id);if(!box)return;
+  const c=box.querySelector('.adj-ctl');
+  if(!c){box.innerHTML=_adjAuHtml();return;}
+  const e=_adjAu.el;const b=c.querySelector('button');
+  const nb=e.paused?'▶ Seguir':'⏸ Pausar';if(b&&b.textContent!==nb)b.textContent=nb;
+  const t=c.querySelector('.adj-t');if(t){const f=x=>{x=Math.max(0,Math.round(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0');};t.textContent=f(e.currentTime)+' / '+f(e.duration);}
+}
+setInterval(_adjAuPintar,400);
+function adjAuPausa(){if(!_adjAu)return;const e=_adjAu.el;if(e.paused)e.play().catch(()=>{});else e.pause();_adjAuPintar();}
+function adjAuStop(){
+  if(!_adjAu)return;
+  const a=_adjAu;_adjAu=null;
+  try{a.el.pause();a.el.removeAttribute('src');a.el.load();}catch(e){}
+  const box=document.getElementById('adj-au-'+a.id);
+  if(box)box.innerHTML=a.orig||`<button type="button" class="btn bs bxs" onclick="adjEscuchar('${a.id}')">▶ Escuchar</button>`;
+}
 async function adjEscuchar(id){
   const box=document.getElementById('adj-au-'+id);if(!box)return;
+  if(_adjAu){ // al arrancar otro, se frena el anterior
+    if(_adjAu.id===id){adjAuPausa();return;}
+    adjAuStop();
+  }
+  const orig=box.innerHTML;
   box.innerHTML='<span class="muted" style="font-size:11px">Cargando...</span>';
   const m=await _mediaCargar(id,'audio');
   if(!m){box.innerHTML=`<button type="button" class="btn bs bxs" onclick="adjEscuchar('${id}')">⏳ Todavía no llegó · reintentar</button><div class="muted" style="font-size:11px;margin-top:3px">Sigue en el celu donde se grabó: abrí AgroLotes ahí, con señal, y esperá a que no diga «por subir».</div>`;return;}
-  box.innerHTML=`<audio controls autoplay src="${m.data}" style="height:32px;max-width:100%"></audio>`;
+  const el=new Audio(m.data);
+  _adjAu={id,el,orig};
+  el.addEventListener('ended',()=>{if(_adjAu&&_adjAu.el===el)adjAuStop();});
+  el.addEventListener('error',()=>{if(_adjAu&&_adjAu.el===el){mostrarSnackbar('No pude reproducir ese audio','amber');adjAuStop();}});
+  box.innerHTML=_adjAuHtml();
+  el.play().catch(()=>{});
 }
 function _adjRender(){
   try{if(document.getElementById('rap-adj')){_rapAdjRender();if(_rapLote&&document.getElementById('page-rapido')?.classList.contains('active'))_rapPersist();}}catch(e){}
@@ -14117,8 +14152,15 @@ function _scAsignar(loteId,camp,tipo,excluirId){
     .sort((x,y)=>_scFechaDe(x).localeCompare(_scFechaDe(y)));
   const sin=[];
   acts.forEach(a=>{if(a.rol&&mapa[a.rol])mapa[a.rol].push(a);else sin.push(a);});
+  // Regla de fechas: la cosecha de la 1ª CIERRA el ciclo y la siembra de la 2ª ARRANCA después (o el mismo día). Una siembra sin cultivo elegido,
+  // fechada ese día o más tarde que la cosecha de la 1ª, es de la 2ª (la 1ª ya estaba cosechada: no se puede sembrar).
+  let _c1=''; // fecha de la cosecha realizada de la 1ª
+  if(tipo==='Siembra'&&keys.includes('2')&&keys.includes('1')){
+    (DB.actividades||[]).forEach(x=>{if(!x.borrado&&x.tipo==='Cosecha'&&x.loteId===loteId&&x.campaña===camp&&x.fechaRealizacion&&(!x.rol||x.rol==='1')&&(!_c1||x.fechaRealizacion<_c1))_c1=x.fechaRealizacion;});
+  }
   sin.forEach(a=>{
     let k=null;
+    if(_c1&&mapa['2']&&_scFechaDe(a)&&a.fechaRealizacion&&a.fechaRealizacion>=_c1)k='2';
     if(mapa.cob&&tipo==='Siembra'&&_RX_COB.test(((a.datos||{}).variedad||'')+' '+(a.obs||'')))k='cob';
     if(!k&&tipo==='Cosecha'&&keys.length>1){ // una cosecha vieja es de la 2ª solo si ya había empezado esa 2ª (siembra de 2ª anterior)
       const sm=_scAsignar(loteId,camp,'Siembra',null).mapa['2']||[];
@@ -14149,7 +14191,9 @@ function scChequear(obj){
   let k=obj.rol&&r.mapa[obj.rol]?obj.rol:null;
   if(!k){
     const cand=r.keys.filter(x=>x!=='cob'||obj.tipo==='Siembra');
-    k=cand.find(x=>!r.mapa[x].length);
+    const _c1=obj.tipo==='Siembra'&&obj.fechaRealizacion?_scCosecha1Fecha(obj.loteId,obj.campaña):'';
+    if(_c1&&obj.fechaRealizacion>=_c1&&cand.includes('2')&&!(r.mapa['2']||[]).length)k='2';
+    if(!k)k=cand.find(x=>!r.mapa[x].length);
     if(!k)k=cand[0]||r.keys[0];
   }
   const ex=r.mapa[k]||[];
@@ -14181,6 +14225,18 @@ function scAvisarRepetida(obj,dup){
   const msg='Ya hay una '+obj.tipo.toLowerCase()+(dup.nombre?' de '+dup.nombre:'')+' en este lote ('+f+'). Un lote tiene una sola '+obj.tipo.toLowerCase()+' por cultivo en cada campaña: si dura varios días, cargá un solo día (el promedio). Si es OTRO cultivo (ej. maíz de segunda), primero cargalo en Campañas como cultivo de 2ª. ¿Querés abrir la que ya está para corregirla?';
   confirmarAccion(msg,()=>{closeModal('modal-actividad');openModalActividad(null,null,null,dup.existente.id);},'Abrir la existente');
 }
+// Cosecha de la 1ª realizada más temprana del lote: la siembra de la 2ª no puede ser antes (el mismo día sí)
+function _scCosecha1Fecha(loteId,camp){let c='';(DB.actividades||[]).forEach(x=>{if(!x.borrado&&x.tipo==='Cosecha'&&x.loteId===loteId&&x.campaña===camp&&x.fechaRealizacion&&(!x.rol||x.rol==='1')&&(!c||x.fechaRealizacion<c))c=x.fechaRealizacion;});return c;}
+function actRolPorFecha(){
+  const sel=document.getElementById('act-rol'),w=document.getElementById('act-rol-wrap');if(!sel||!w||w.style.display==='none')return;
+  if(document.getElementById('act-tipo')?.value!=='Siembra')return;
+  const f=document.getElementById('act-fecha-real')?.value;if(!f)return;
+  const ed=_editActId?DB.actividades.find(x=>x.id===_editActId):null;
+  const lid=document.getElementById('act-lote-id')?.value||(typeof _actLoteCtx!=='undefined'&&_actLoteCtx?_actLoteCtx.loteId:'')||(ed?ed.loteId:'')||'';
+  const camp=document.getElementById('act-camp')?.value||getCampanaActiva();if(!lid)return;
+  const c1=_scCosecha1Fecha(lid,camp);
+  if(c1&&f>=c1&&sel.value==='1'&&[...sel.options].some(o=>o.value==='2')&&!(_scAsignar(lid,camp,'Siembra',_editActId).mapa['1']||[]).length){sel.value='2';mostrarSnackbar('La cosecha de la 1ª fue el '+_scFmt(c1)+': esta siembra pasó a ser de la 2ª','blue');}
+}
 function actRolPintar(pref){
   const sel=document.getElementById('act-rol'),w=document.getElementById('act-rol-wrap');if(!sel||!w)return;
   const tipo=document.getElementById('act-tipo')?.value;
@@ -14196,6 +14252,7 @@ function actRolPintar(pref){
   const libre=roles.find(r=>!(asg.mapa[r.rol]||[]).length);
   sel.value=roles.some(r=>r.rol===prev)?prev:(libre||roles[0]).rol;
   w.style.display='';
+  if(tipo==='Siembra'&&!pref)actRolPorFecha();
 }
 // Repetidas ya cargadas: para "Para revisar"
 function scDuplicados(){
