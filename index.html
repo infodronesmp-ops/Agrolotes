@@ -462,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v332</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v333</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -10164,6 +10164,7 @@ async function vidSubirAhora(manual){
         try{_adjRender();}catch(e){}
               seguidas=0;}catch(e){falla=e.message||'No se pudo subir';_gdEstado({error:{msg:falla.slice(0,160),ts:Date.now()}});if(++seguidas>=2)break;}
     }
+    if(!ok&&sinCopia&&!falla)mostrarSnackbar('🎥 No encuentro el archivo de '+(sinCopia>1?'esos videos':'ese video')+' en este celu. Tocá «🔍 Revisar mis archivos» para ver dónde está.','red');
     if(ok)mostrarSnackbar('✅ '+ok+' video'+(ok>1?'s':'')+' en tu Drive de videos'+(sinCopia?' · '+sinCopia+' están en otro equipo':''),'green');
     if(falla)mostrarSnackbar('🎥 '+falla+' (queda pendiente, se reintenta)','amber');
   }catch(e){mostrarSnackbar('🎥 '+(e.message||'No se pudo subir'),'red');}
@@ -10197,13 +10198,33 @@ function _vidAvisoRender(){
   ['rap-vidaviso','rap-vidaviso-sel'].forEach(i=>{const b=document.getElementById(i);if(b)b.innerHTML=html;});
   if(n)_vidAvisoDetalle();
 }
+async function adjDiagnostico(){
+  const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px';
+  o.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#222);border-radius:12px;padding:14px;max-width:460px;width:100%;max-height:85vh;overflow:auto;font-size:13px"><div id="adjdx-b">Revisando…</div><button type="button" class="btn bp" style="margin-top:10px;width:100%" onclick="this.closest(\'div[style*=fixed]\').remove()">Cerrar</button></div>';
+  document.body.appendChild(o);const b=o.querySelector('#adjdx-b');
+  try{
+    const ids=new Map();
+    (_relevAdj||[]).forEach(a=>ids.set(a.id,a));
+    const lines=[];let h=`<strong>Archivos de este relevamiento</strong><div class="muted" style="font-size:11px;margin:2px 0 8px">Celu = guardado en este teléfono · Nube = ya subido y visible en la compu</div>`;
+    for(const a of ids.values()){
+      if(a.tipo==='link'){lines.push(`🔗 Enlace (Drive): ya está en la nube`);continue;}
+      const t=a.tipo==='vidsub'?'🎥 Video':a.tipo==='audio'?'🎙️ Audio':a.tipo==='foto'?'📷 Foto':a.tipo;
+      let loc=false,nube=null;
+      try{const m=await idbGet(a.tipo==='vidsub'?'v-'+a.id:a.id);loc=!!(m&&(m.blob||m.data));}catch(e){}
+      if(a.tipo!=='vidsub'){try{const sn=await _mediaDoc(a.id,a.tipo).get();nube=sn.exists;}catch(e){nube='?';}}
+      const c=x=>x===true?'✅':x===false?'❌':'❔';
+      lines.push(`${t}: Celu ${c(loc)} · Nube ${a.tipo==='vidsub'?'— (va a Drive)':c(nube)}`);
+    }
+    b.innerHTML=h+(lines.length?lines.map(x=>'<div style="padding:4px 0;border-top:1px solid var(--border,#ddd)">'+x+'</div>').join(''):'No hay archivos cargados.')+`<div class="muted" style="font-size:11px;margin-top:8px">Si un archivo tiene ❌ en Celu y ❌ en Nube, no está en ninguna parte: hay que volver a grabarlo.</div>`;
+  }catch(e){b.textContent='No pude revisar: '+(e.message||e);}
+}
 async function _vidAvisoDetalle(){
   try{
     const pend=_vidPendientes();let enOtro=0;
     for(const a of pend){const m=await idbGet('v-'+a.id);if(!m||!m.blob)enOtro++;}
     const c=DB.driveVideos||{};const err=c.error&&(!c.ultimoOk||c.ultimoOk<c.error.ts)?c.error.msg:'';
     const viv=_gdVivo?`<div style="font-size:12px;margin-top:4px;color:var(--blue,#1a5fb4)">⏫ Subiendo video ${_gdVivo.n} de ${_gdVivo.t} (${_gdVivo.mb} MB)… lleva ${Math.round((Date.now()-_gdVivo.ini)/1000)} s. Puede tardar hasta 4 min: no cierres la app.</div>`:'';
-    const extra=viv+(enOtro&&!_gdVivo?`<div style="font-size:11.5px;margin-top:4px">📱 ${enOtro===pend.length?'Estos videos están':enOtro+' están'} en el celu donde se grabaron: abrí AgroLotes ahí con señal y se suben solos.</div>`:'')+(err?`<div style="font-size:11.5px;margin-top:4px;color:var(--red)">⚠️ Último error de subida: ${hEsc(err)}</div>`:'');
+    const extra=viv+(enOtro&&!_gdVivo?`<div style="font-size:12px;margin-top:4px;color:var(--red)">⚠️ ${enOtro===pend.length?'Este celu no tiene el archivo del video':enOtro+' no están en este celu'}. Si lo grabaste en otro celu, subilo desde ese. Si lo grabaste en este, puede haberse perdido.</div>`:'')+`<div style="margin-top:6px"><button type="button" class="btn bs bxs" onclick="adjDiagnostico()">🔍 Revisar mis archivos</button></div>`+(err?`<div style="font-size:11.5px;margin-top:4px;color:var(--red)">⚠️ Último error de subida: ${hEsc(err)}</div>`:'');
     ['rap-vidaviso','rap-vidaviso-sel'].forEach(i=>{const b=document.getElementById(i);if(b&&extra&&b.firstElementChild){b.querySelectorAll('.vid-det').forEach(x=>x.remove());}if(b&&extra&&b.firstElementChild)b.firstElementChild.insertAdjacentHTML('afterend','<div class="vid-det" style="margin:-6px 0 10px;padding:0 10px">'+extra+'</div>');});
   }catch(e){}
 }
