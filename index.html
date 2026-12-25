@@ -462,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v333</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v334</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -10203,17 +10203,27 @@ async function adjDiagnostico(){
   o.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#222);border-radius:12px;padding:14px;max-width:460px;width:100%;max-height:85vh;overflow:auto;font-size:13px"><div id="adjdx-b">Revisando…</div><button type="button" class="btn bp" style="margin-top:10px;width:100%" onclick="this.closest(\'div[style*=fixed]\').remove()">Cerrar</button></div>';
   document.body.appendChild(o);const b=o.querySelector('#adjdx-b');
   try{
-    const ids=new Map();
-    (_relevAdj||[]).forEach(a=>ids.set(a.id,a));
-    const lines=[];let h=`<strong>Archivos de este relevamiento</strong><div class="muted" style="font-size:11px;margin:2px 0 8px">Celu = guardado en este teléfono · Nube = ya subido y visible en la compu</div>`;
-    for(const a of ids.values()){
+    const grupos=[];
+    if((_relevAdj||[]).length)grupos.push({tit:'Relevamiento abierto ahora',ad:_relevAdj});
+    const desde=Date.now()-4*86400000;
+    (DB.relevamientos||[]).filter(r=>r.rapido&&!r.borrado&&(r.adjuntos||[]).length&&(r.createdAt||0)>=desde).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach(r=>{
+      const ln=(r.loteNombre||'')+(r.campoNombre?' · '+r.campoNombre:'');
+      const d=new Date(r.createdAt);const dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+      grupos.push({tit:(ln||'Lote')+' · '+dd,ad:r.adjuntos});
+    });
+    let lines=[];let h=`<strong>Mis archivos (últimos 4 días)</strong><div class="muted" style="font-size:11px;margin:2px 0 8px">Celu = guardado en este teléfono · Nube = ya subido y visible en la compu</div>`;
+    for(const g of grupos){
+     lines.push('<strong>'+hEsc(g.tit)+'</strong>');
+     for(const a of g.ad){
       if(a.tipo==='link'){lines.push(`🔗 Enlace (Drive): ya está en la nube`);continue;}
+      if(a.tipo!=='foto'&&a.tipo!=='audio'&&a.tipo!=='vidsub')continue;
       const t=a.tipo==='vidsub'?'🎥 Video':a.tipo==='audio'?'🎙️ Audio':a.tipo==='foto'?'📷 Foto':a.tipo;
       let loc=false,nube=null;
       try{const m=await idbGet(a.tipo==='vidsub'?'v-'+a.id:a.id);loc=!!(m&&(m.blob||m.data));}catch(e){}
       if(a.tipo!=='vidsub'){try{const sn=await _mediaDoc(a.id,a.tipo).get();nube=sn.exists;}catch(e){nube='?';}}
       const c=x=>x===true?'✅':x===false?'❌':'❔';
       lines.push(`${t}: Celu ${c(loc)} · Nube ${a.tipo==='vidsub'?'— (va a Drive)':c(nube)}`);
+     }
     }
     b.innerHTML=h+(lines.length?lines.map(x=>'<div style="padding:4px 0;border-top:1px solid var(--border,#ddd)">'+x+'</div>').join(''):'No hay archivos cargados.')+`<div class="muted" style="font-size:11px;margin-top:8px">Si un archivo tiene ❌ en Celu y ❌ en Nube, no está en ninguna parte: hay que volver a grabarlo.</div>`;
   }catch(e){b.textContent='No pude revisar: '+(e.message||e);}
