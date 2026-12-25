@@ -462,7 +462,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v334</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v335</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -8043,11 +8043,13 @@ function rapElegirLote(id,resumirId){
   const l=_findLote(x=>x.id===id);if(!l)return;
   _adjLimpiarHuerfanos();_relevAdj=[];_adjNuevos=[];_adjQuitados=[];_editRelevId=null;
   _rapLote=id;_rapRelevId=null;_rapProblema=false;_pvReset('rap');
-  _rapEst='';_rapDiagSN='';_rapDiag=[];_rapProbTipos=[];_rapChecks=[];_rapDatos={};_rapQMOpen=false;_rapEstAbierto=false;_rapQEdit=false;
+  _rapEst='';_rapDiagSN='';_rapDiag=[];_rapProbTipos=[];_rapChecks=[];_rapDatos={};_rapQMOpen=false;_rapEstAbierto=false;_rapQEdit=false;_rapSit=_rapSitAuto(l);
   {const b=document.getElementById('rap-adj');if(b)b.dataset.sig='';}
   let obs='';
   const ex=resumirId?DB.relevamientos.find(r=>r.id===resumirId):DB.relevamientos.find(r=>r.rapido&&r.rapidoEnCurso&&r.loteId===id&&!r.borrado);
   if(ex){_rapRelevId=ex.id;_relevAdj=(ex.adjuntos||[]).map(a=>({...a}));_rapProblema=!!ex.problema;obs=ex.obs||'';_rapEst=ex.estadioCultivo||'';_rapDiagSN=ex.diagSN||(ex.sinNovedades?'no':((ex.malezas||[]).length?'si':''));_rapDiag=(ex.malezas||[]).map(m=>({...m}));_rapProbTipos=(ex.problemaTipos||[]).slice();_rapChecks=(ex.estadioChecks||[]).slice();_rapDatos={...(ex.estadioDatos||{})};(ex.pendientesVistos||[]).forEach(v=>_PV.rap.ids.add(v.id));}
+  if(ex){if(Array.isArray(ex.rapSit)&&ex.rapSit.length)_rapSit=ex.rapSit.slice();else if(ex.estadioCultivo)_rapSit=/^Pre-siembra/i.test(ex.estadioCultivo)?['barb']:['nacido'];}
+  if(!ex)_rapSitAplicar();
   const c=DB.campos.find(x=>x.id===l.campoId),k=DB.clientes.find(x=>x.id===l.clienteId),cult=rapCultivo(l);
   document.getElementById('rap-cab').innerHTML=`<div style="font-size:24px;font-weight:800;line-height:1.15">📍 ${hEsc(c?.nombre||'?')}</div><div style="font-size:15px;margin-top:3px">${hEsc(k?.nombre||'?')}</div><div style="font-size:19px;font-weight:700;margin-top:6px">🟩 ${hEsc(l.nombre)}${l.ha?` <span class="muted" style="font-size:13px;font-weight:400">${l.ha} ha</span>`:''}</div><div style="font-size:15px;margin-top:2px">${cult?'🌾 '+hEsc(cult):'<span class="muted">sin cultivo cargado</span>'}</div>`;
   document.getElementById('rap-obs').value=obs;
@@ -8058,6 +8060,35 @@ function rapElegirLote(id,resumirId){
 
 // ══ RÁPIDO ESTRUCTURADO: estadio + diagnóstico Sí/No + tipo de problema ══
 let _rapEst='',_rapDiagSN='',_rapDiag=[],_rapProbTipos=[],_rapChecks=[],_rapQMOpen=false,_rapDatos={};
+// Situación del lote al recorrerlo: Barbecho (sin sembrar) · Sembrado sin nacer · Nacido (ahí sí va el estadio). Se puede marcar más de una (lote sembrado en parte).
+let _rapSit=[];
+const RAP_SITS=[['barb','🟫','Barbecho (sin sembrar)'],['sinNacer','🌰','Sembrado, sin nacer'],['nacido','🌱','Nacido']];
+function _rapSitAuto(l){
+  try{
+    const camp=campDeLote(l),cult=rapCultivo(l);
+    const SIE=_sitMapa(l.id,camp,'Siembra');
+    const roles=cultivosRolDeLote(l.id,camp).filter(r=>r.rol!=='cob'&&r.cultivo===cult);
+    let ult='';
+    roles.forEach(r=>(SIE[r.rol]||[]).forEach(a=>{if(a&&a.fechaRealizacion&&a.fechaRealizacion>ult)ult=a.fechaRealizacion;}));
+    if(!ult)return ['barb'];
+    const dias=(Date.now()-new Date(ult+'T12:00:00').getTime())/86400000;
+    return dias<8?['sinNacer']:['nacido'];
+  }catch(e){return ['nacido'];}
+}
+function _rapSitAplicar(){ // sin "nacido": el estadio no se pregunta; si hay barbecho se muestra la guía de Pre-siembra
+  const lst=_rapEstLista();
+  if(_rapSit.includes('nacido'))return;
+  const pre=lst.find(e=>/^Pre-siembra/i.test(e.k));
+  const nuevo=(_rapSit.includes('barb')&&pre)?pre.k:'';
+  if(_rapEst!==nuevo){_rapEst=nuevo;_rapChecks=[];_rapDatos={};_rapQMOpen=false;}
+}
+function rapSitToggle(k){
+  const i=_rapSit.indexOf(k);
+  if(i>=0){if(_rapSit.length>1)_rapSit.splice(i,1);}else _rapSit.push(k);
+  if(!_rapSit.includes('nacido')&&_rapEst&&!/^Pre-siembra/i.test(_rapEst)){_rapEst='';_rapChecks=[];_rapDatos={};}
+  if(_rapSit.includes('nacido')&&/^Pre-siembra/i.test(_rapEst)){_rapEst='';_rapChecks=[];_rapDatos={};}
+  _rapSitAplicar();_rapEstAbierto=false;_rapEstructPintar();_rapPersist();
+}
 const RAP_PROB_TIPOS=['Faltante de plantas','Granizo','Toxicidad de herbicida','Helada','Anegamiento / sequía','Otro'];
 // ══ ESTADIOS DEL CULTIVO · "Qué mirar" (editable en la solapa Estadios y alertas) ══
 // Cada estadio: [código, descripción, [puntos cortos], flags]  ·  flags: h = frena hormonales, b = cuidar abejas
@@ -8259,7 +8290,7 @@ function vmesVerHechosToggle(){_vmesVerHechos=!_vmesVerHechos;renderVistasMes();
 function vmesAbrirLote(lid,cult,ix,ym){
   const it=estMesItems((ym||hoyLocal().slice(0,7))+'-15',true).find(x=>x.o.cult===cult);const t=it&&it.o.tinfo[ix];
   navTo('rapido');rapElegirLote(lid);
-  if(t&&!_rapEst){const e=_rapEstLista().find(e=>(e.items||[]).includes(t.t));if(e)_rapEst=e.k;}
+  if(t&&!_rapEst){const e=_rapEstLista().find(e=>(e.items||[]).includes(t.t));if(e){_rapEst=e.k;if(!/^Pre-siembra/i.test(e.k)&&!_rapSit.includes('nacido'))_rapSit.push('nacido');}}
   _rapQMOpen=true;_rapEstructPintar();
   setTimeout(()=>{const b=document.getElementById('rap-estruct');if(b)b.scrollIntoView({behavior:'smooth',block:'start'});},50);
 }
@@ -8427,9 +8458,14 @@ function _rapEstructPintar(){
   let h='';
   if(cat){
     const lst=_rapEstLista();
-    const sel=lst.find(e=>e.k===_rapEst);
-    h+=`<div style="font-size:13px;font-weight:700;margin-bottom:6px">🌱 Estadio del cultivo ${sel?'':'<span style="color:var(--red);font-weight:600">· obligatorio</span>'}</div>`;
-    if(sel&&!_rapEstAbierto){
+    const sel0=lst.find(e=>e.k===_rapEst);
+    const needEst=_rapSit.includes('nacido');const sel=needEst&&/^Pre-siembra/i.test(_rapEst)?null:sel0;
+    h+=`<div style="font-size:13px;font-weight:700;margin-bottom:2px">📍 ¿Cómo está el lote hoy? <span class="muted" style="font-weight:400">· podés marcar más de uno</span></div><div class="muted" style="font-size:11px;margin-bottom:6px">Ya viene marcado según lo que cargaste (siembra realizada o no). Cambialo si no coincide.</div><div>`
+      +RAP_SITS.map(x=>chip(_rapSit.includes(x[0]),x[1]+' '+x[2],`rapSitToggle('${x[0]}')`)).join('')+`</div>`;
+    if(needEst)h+=`<div style="font-size:13px;font-weight:700;margin:4px 0 6px">🌱 Estadio del cultivo ${sel?'':'<span style="color:var(--red);font-weight:600">· obligatorio</span>'}</div>`;
+    else if(sel)h+=`<div style="font-size:13px;font-weight:700;margin:4px 0 6px">🟫 Guía de barbecho</div>`;
+    if(!needEst){/* sin estadio: no se pregunta */}
+    else if(sel&&!_rapEstAbierto){
       h+=`<button type="button" onclick="rapEstAbrir()" style="width:100%;text-align:left;display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-size:14px;font-family:inherit;cursor:pointer;margin-bottom:8px"><strong style="white-space:nowrap">${hEsc(sel.k)}</strong><span style="flex:1;opacity:.92">${hEsc(sel.d||'')}</span><span style="font-size:12px;white-space:nowrap">Cambiar ▾</span></button>`;
     }else{
       h+=`<div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:8px">`
@@ -8622,6 +8658,7 @@ function rapProblemaToggle(){_rapProblema=!_rapProblema;if(!_rapProblema)_rapPro
 function _rapPersistDeb(){clearTimeout(_rapTimer);_rapTimer=setTimeout(_rapPersist,700);}
 // Guarda solo, cada vez que se suma o quita algo (foto, audio, video, nota, problema)
 function _rapAplicar(r){
+  if(_rapCat())r.rapSit=_rapSit.slice();else delete r.rapSit;
   if(_rapEst)r.estadioCultivo=_rapEst;else delete r.estadioCultivo;
   if(_rapChecks.length&&_rapEst)r.estadioChecks=_rapChecks.slice();else delete r.estadioChecks;
   if(_rapEst&&Object.keys(_rapDatos).length)r.estadioDatos={..._rapDatos};else delete r.estadioDatos;
@@ -8662,7 +8699,7 @@ function _rapPersist(){
 function rapTerminar(){
   if(_rec||(typeof _prec!=='undefined'&&_prec)){mostrarSnackbar('Primero parás la grabación de audio (⏹)','amber');return;}
   {const cat=_rapCat();
-   if(cat&&!_rapEst){mostrarSnackbar('Falta elegir el estadio del cultivo','amber');return;}
+   if(cat&&_rapSit.includes('nacido')&&(!_rapEst||/^Pre-siembra/i.test(_rapEst))){mostrarSnackbar('Falta elegir el estadio del cultivo (o marcá Barbecho / Sembrado sin nacer)','amber');return;}
    if(cat&&!_rapDiagSN){mostrarSnackbar('Falta responder: ¿ves malezas, plagas o enfermedades? (Sí / No)','amber');return;}
    if(_rapDiagSN==='si'&&!_rapDiag.length){mostrarSnackbar('Marcaste Sí: agregá al menos un diagnóstico, o poné No','amber');return;}
    if(_rapProblema&&!_rapProbTipos.length&&!_rapDiag.some(d=>d.densidad==='Alta')){mostrarSnackbar('Elegí qué tipo de problema es','amber');return;}}
