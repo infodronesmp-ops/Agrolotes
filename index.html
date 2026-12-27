@@ -289,6 +289,9 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 .rot-tbl th{padding:6px 10px;font-size:10px;font-family:'DM Mono',monospace;text-transform:uppercase;color:var(--text3);background:var(--bg2);border:1px solid var(--border);white-space:nowrap;text-align:center;}
 .rot-tbl th.rot-lote{text-align:left;min-width:160px;}.rot-tbl th.rot-camp-act{background:var(--accent-bg);color:var(--accent2);}
 .rot-tbl td{padding:5px 8px;border:1px solid var(--bg3);font-size:12px;vertical-align:middle;}
+.rot-tbl.rot-fix td{overflow:hidden}
+.rot-tbl td select{min-width:0;max-width:100%;box-sizing:border-box;text-overflow:ellipsis}
+.rot-tbl td>div{min-width:0}
 .rot-tbl td.rot-cli{background:var(--bg2);font-weight:600;font-size:11px;color:var(--text2);}
 .rot-tbl td.rot-lote-nm{font-size:12px;}.rot-camp-act-col td{background:#f0f7f0;}
 .lote-row{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 20px;border-bottom:1px solid var(--bg3);font-size:13px;}
@@ -462,7 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v338</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v340</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1011,7 +1014,8 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
           <div class="ms-drop" id="ms-drop-rot-f-lote" style="display:none;position:absolute;top:calc(100% + 2px);left:0;z-index:50;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:6px;max-height:220px;overflow:auto;min-width:180px;box-shadow:0 4px 12px rgba(0,0,0,.15)"></div>
         </div>
         <button class="btn bs bsm" onclick="clearFiltrosRot()">Limpiar</button>
-        <button class="btn bs bsm mla" onclick="rotInformeCliente()" title="Arma un informe prolijo con lo que está filtrado (elegí el cliente arriba) para mostrárselo o mandárselo">📄 Informe para cliente</button>
+        <button class="btn bs bsm mla" onclick="rotInformeCliente(true)" title="Abre solo el mapa del campo con cada lote pintado del color de su cultivo, una campaña al lado de la otra (elegí el cliente arriba)">🗺️ Mapa de cultivos</button>
+        <button class="btn bs bsm" onclick="rotInformeCliente()" title="Arma un informe prolijo con lo que está filtrado (elegí el cliente arriba) para mostrárselo o mandárselo">📄 Informe para cliente</button>
         <button class="btn bs bsm" onclick="campAdminAbrir()">📋 Editar / eliminar campañas</button>
         <button class="btn bp bsm" onclick="openModalCampana()">+ Nueva campaña</button>
       </div>
@@ -16616,15 +16620,17 @@ function renderCampanas(){
     DB.lotes.filter(l=>l.clienteId===cli.id).forEach(l=>{
       if(fCampos.length&&!fCampos.includes(l.campoId))return;
       if(fLotes.length&&!fLotes.includes(l.id))return;
-      const c1=getCultivoDeLote(l.id,campAct);
-      const c2=getCultivo2DeLote(l.id,campAct);
-      if(fCult1s.length&&!fCult1s.includes(c1))return;
-      if(fCult2s.length){
-        const pasaVacio=fCult2s.includes('__vacio__')&&!c2;
-        const pasaValor=c2&&fCult2s.includes(c2);
-        if(!pasaVacio&&!pasaValor)return;
-      }
-      filas.push({cli,l});
+      // El filtro de cultivo mira las campañas que están en pantalla (no una "actual"): el lote pasa si en ALGUNA de ellas tiene ese cultivo
+      const hayFiltroC=fCult1s.length||fCult2s.length;
+      const okCamp=cp=>lotesExpandCamp([l],cp).some(it=>{
+        const c1=getCultivoDeLote(it.id,cp),c2=getCultivo2DeLote(it.id,cp);
+        if(fCult1s.length&&!fCult1s.includes(c1))return false;
+        if(fCult2s.length){const pv=fCult2s.includes('__vacio__')&&!c2,pl=c2&&fCult2s.includes(c2);if(!pv&&!pl)return false;}
+        return true;
+      });
+      const matchCamps=hayFiltroC?camps.filter(okCamp):camps;
+      if(hayFiltroC&&!matchCamps.length)return;
+      filas.push({cli,l,matchCamps,hayFiltroC});
     });
   });
   if(_rotSort.col==='lote')filas.sort((a,b)=>naturalCmp(a.l.nombre,b.l.nombre)*_rotSort.dir);
@@ -16639,22 +16645,22 @@ function renderCampanas(){
       +`<br><span style="font-size:9px;font-weight:400;opacity:.7">Cultivo 1 / Cultivo 2da / 🌱 Cobertura</span><span class="rot-rs" onmousedown="rotResizeIni(event,'${camp}')" ontouchstart="rotResizeIni(event,'${camp}')" ondblclick="rotResizeReset('${camp}')" onclick="event.stopPropagation()" title="Arrastrá para cambiar el ancho (doble clic: ancho original)"></span></th>`).join('')
     +'<th style="width:50px"></th></tr>';
   let prevCli='';
-  const tbody=filas.map(({cli,l})=>{
+  const tbody=filas.map(({cli,l,matchCamps,hayFiltroC})=>{
     let cliRow='';
     if(cli.id!==prevCli){prevCli=cli.id;cliRow=`<tr><td class="rot-cli" colspan="${camps.length+2}">👤 ${cli.nombre}</td></tr>`;}
     const rotCeldaInner=(lid,camp,isAct)=>`
         <div style="display:flex;gap:4px">
           <select data-lid="${lid}" data-camp="${camp}" data-tipo="1" onchange="setCultivoDeLote('${lid}','${camp}',this.value,undefined);rotRefrescarTot()"
-            style="flex:1;background:transparent;border:1px solid var(--border);border-radius:4px;font-size:11px;padding:2px 4px;${isAct?'font-weight:600;color:var(--accent2)':''}">
+            style="flex:1 1 0;min-width:0;background:transparent;border:1px solid var(--border);border-radius:4px;font-size:11px;padding:2px 4px;${isAct?'font-weight:600;color:var(--accent2)':''}">
             <option value="">—</option>${cultOpts}
           </select>
           <select data-lid="${lid}" data-camp="${camp}" data-tipo="2" onchange="setCultivoDeLote('${lid}','${camp}',undefined,this.value);rotRefrescarTot()"
-            style="flex:1;background:transparent;border:1px dashed var(--border);border-radius:4px;font-size:10px;padding:2px 4px;color:var(--text3)">
+            style="flex:1 1 0;min-width:0;background:transparent;border:1px dashed var(--border);border-radius:4px;font-size:10px;padding:2px 4px;color:var(--text3)">
             <option value="">—</option>${cultOpts}
           </select>
         </div>
         <div style="display:flex;gap:4px;margin-top:2px">
-          ${['1','2'].map(rl=>`<select onchange="setDestinoLote('${lid}','${camp}','${rl}',this.value)" title="Destino del cultivo ${rl==='1'?'1':'de 2ª'}: grano o forraje (pastoreo, rollo, heno). El forraje no exige cargar cosecha." style="flex:1;background:transparent;border:1px solid var(--border);border-radius:4px;font-size:9px;padding:1px 2px;color:var(--text3);opacity:.85"><option value="grano">🌾 Grano</option><option value="forraje"${getDestinoLote(lid,camp,rl)==='forraje'?' selected':''}>🐄 Forraje</option></select>`).join('')}
+          ${['1','2'].map(rl=>`<select onchange="setDestinoLote('${lid}','${camp}','${rl}',this.value)" title="Destino del cultivo ${rl==='1'?'1':'de 2ª'}: grano o forraje (pastoreo, rollo, heno). El forraje no exige cargar cosecha." style="flex:1 1 0;min-width:0;background:transparent;border:1px solid var(--border);border-radius:4px;font-size:9px;padding:1px 2px;color:var(--text3);opacity:.85"><option value="grano">🌾 Grano</option><option value="forraje"${getDestinoLote(lid,camp,rl)==='forraje'?' selected':''}>🐄 Forraje</option></select>`).join('')}
         </div>
         <div style="margin-top:3px">
           <select data-lid="${lid}" data-camp="${camp}" data-tipo="cob" onchange="setCultivoCobDeLote('${lid}','${camp}',this.value);rotRefrescarTot()"
@@ -16677,7 +16683,8 @@ function renderCampanas(){
         body=`<div style="font-size:10px;margin-bottom:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge bg-blue">✂️ ${ps.length} partes</span>${dif?`<span style="color:var(--red,#c0392b)" title="Las partes suman ${sumHa} ha y el lote tiene ${l.ha||0} ha">⚠ suman ${sumHa} ha</span>`:''}<a href="#" onclick="event.preventDefault();openModalPartes('${l.id}','${camp}')">Editar partes</a></div>`
           +ps.map(pt=>`<div style="border-left:3px solid var(--accent);padding-left:6px;margin-bottom:8px"><div style="font-size:11px;font-weight:600;margin-bottom:2px">${hEsc(pt.parteNombre||'Parte')} <span class="muted">(${pt.ha} ha)</span></div>${rotCeldaInner(pt.id,camp,isAct)}</div>`).join('');
       }else body=rotCeldaInner(l.id,camp,isAct)+`<div style="margin-top:4px"><a href="#" onclick="event.preventDefault();openModalPartes('${l.id}','${camp}')" style="font-size:9px;opacity:.55" title="Si en esta campaña el lote tiene más de un cultivo, dividilo en partes con sus hectáreas">✂️ Dividir en partes</a></div>`;
-      return`<td class="${isAct?'rot-camp-act-col':''}">${body}</td>`;
+      const dim=hayFiltroC&&!matchCamps.includes(camp);
+      return`<td class="${isAct?'rot-camp-act-col':''}"${dim?' style="opacity:.38" title="En esta campaña el lote no cumple el filtro de cultivo"':''}>${body}</td>`;
     }).join('');
     const _idsRel=new Set([l.id,..._parteIdsDe(l.id,campAct)]);const nRel=DB.relevamientos.filter(r=>_idsRel.has(r.loteId)&&r.campaña===campAct).length;
     return cliRow+`<tr>
@@ -16736,7 +16743,56 @@ function rotPintar(root){
   });
 }
 // ══ INFORME DE ROTACIÓN PARA EL CLIENTE ══ (se arma con lo que está filtrado en Campañas)
-function rotInformeCliente(){
+// ══ MAPA DE CULTIVOS POR CAMPO ══ (plano esquemático de cada campo, con cada lote pintado del color de su cultivo)
+const MAPAS_CAMPO=[{re:/acebo/i,vb:'262 0 640 1020',polys:{"20":[[655,18],[694,143],[606,232],[527,148]],"16":[[694,143],[733,260],[680,308],[606,232]],"21":[[527,148],[606,232],[498,324],[426,247]],"17":[[606,232],[680,308],[578,410],[498,324]],"10":[[680,308],[733,260],[765,362],[637,486],[578,410]],"22":[[345,325],[426,247],[498,324],[424,395],[350,465],[317,440],[330,345]],"18":[[498,324],[578,410],[502,480],[424,395]],"19":[[424,395],[502,480],[430,551],[350,465]],"11":[[578,410],[637,486],[594,521],[535,458]],"12":[[502,480],[535,458],[594,521],[533,578],[470,520]],"13":[[470,520],[533,578],[573,630],[520,682],[410,577]],"23":[[322,452],[350,465],[430,551],[410,577],[352,632],[297,680],[283,550]],"14":[[410,577],[520,682],[463,740],[352,632]],"15":[[352,632],[463,740],[320,870],[318,822],[291,712],[297,680]],"9":[[320,870],[392,808],[448,870],[320,998],[325,970],[322,945],[318,905]],"8":[[392,808],[463,740],[527,797],[448,870]],"6y7":[[520,682],[573,630],[637,692],[527,797],[463,740]],"5":[[594,521],[637,486],[724,603],[637,692],[573,630],[533,578]],"4":[[637,486],[765,362],[818,513],[724,603]],"1":[[724,603],[818,513],[852,655],[882,715],[852,745]],"2":[[637,692],[724,603],[852,745],[773,826]],"3":[[527,797],[637,692],[773,826],[661,940]]}}];
+function _mapaDeCampo(campoId){const c=(DB.campos||[]).find(x=>x.id===campoId);return c?(MAPAS_CAMPO.find(m=>m.re.test(c.nombre||''))||null):null;}
+function _lotePolyKey(n){const d=String(n||'').match(/\d+/g);return d?d.join('y'):'';} // "Lote 6 y 7" -> 6y7
+function rotMapaSvg(mapa,lotes,cp){
+  const E=x=>hEsc(String(x==null?'':x)),corto=n=>baseCultivo(n).replace(/\s*\(.*?\)\s*/g,' ').trim();
+  const porKey={};lotes.forEach(l=>{const k=_lotePolyKey(l.nombre);if(k)porKey[k]=l;});
+  let out='',usados=new Map();
+  Object.keys(mapa.polys).forEach(k=>{
+    const pts=mapa.polys[k],l=porKey[k];
+    let A=0,cx=0,cy=0;for(let i=0;i<pts.length;i++){const[x1,y1]=pts[i],[x2,y2]=pts[(i+1)%pts.length],f=x1*y2-x2*y1;A+=f;cx+=(x1+x2)*f;cy+=(y1+y2)*f;}
+    A/=2;cx/=(6*A);cy/=(6*A);const area=Math.abs(A);
+    const P=a=>a.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
+    if(!l){out+=`<polygon points="${P(pts)}" fill="#eceee9" stroke="#8a948a" stroke-width="2.5" stroke-linejoin="round"/>`;return;}
+    const c1=getCultivoDeLote(l.id,cp),c2=getCultivo2DeLote(l.id,cp),cb=getCultivoCobDeLote(l.id,cp);
+    const st1=c1?cultEstilo(c1):null,st2=c2?cultEstilo(c2):null;
+    if(c1)usados.set(c1,st1);
+    out+=`<polygon points="${P(pts)}" fill="${st1?st1.bd:'#f4f5f2'}" stroke="${cb?'#2e7d32':'#46524a'}" stroke-width="${cb?4:2.5}" ${cb?'stroke-dasharray="9 5"':''} stroke-linejoin="round"/>`;
+    const sc=area<9000?0.3:0.4,dyi=c2?(area<9000?9:17):0;
+    if(c2){usados.set(c2,st2);const inner=pts.map(q=>[cx+(q[0]-cx)*sc,cy+dyi+(q[1]-cy)*sc]);out+=`<polygon points="${P(inner)}" fill="${st2.bd}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>`;}
+    const nm=String(l.nombre).replace(/^Lote\s*/i,'');
+    const big=area>=9000,fs1=big?24:17,fs2=big?15:11.5;
+    const col=st1?st1.fg:'#46524a';
+    let ty=cy-(c2?(big?33:20):(big?4:0));
+    const t=(txt,fs,w,dy,fill)=>`<text x="${cx.toFixed(1)}" y="${(ty+dy).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="${w}" fill="${fill||col}" style="paint-order:stroke;stroke:rgba(255,255,255,.55);stroke-width:3px;stroke-linejoin:round">${E(txt)}</text>`;
+    let tx=t(nm,fs1,800,0);
+    if(c1)tx+=t(corto(c1),fs2,700,fs1*0.95);
+    if(c2){ty=cy+dyi+4;tx+=t('+ '+corto(c2),fs2-1,700,0,st2.fg);}
+    out+=tx;
+  });
+  return {svg:`<svg viewBox="${mapa.vb}" width="100%" style="max-height:760px;display:block;margin:0 auto" xmlns="http://www.w3.org/2000/svg">${out}</svg>`,usados};
+}
+function rotMapasHtml(lotes,camps){
+  const E=x=>hEsc(String(x==null?'':x));
+  const porCampo={};lotes.forEach(l=>{(porCampo[l.campoId]=porCampo[l.campoId]||[]).push(l);});
+  let html='';
+  Object.keys(porCampo).forEach(cid=>{
+    const mapa=_mapaDeCampo(cid);if(!mapa)return;
+    const campo=((DB.campos||[]).find(x=>x.id===cid)||{}).nombre||'';
+    const todos=(DB.lotes||[]).filter(l=>l.campoId===cid);
+    const usados=new Map();
+    const mapas=camps.map(cp=>{const r=rotMapaSvg(mapa,porCampo[cid],cp);r.usados.forEach((v,k)=>usados.set(k,v));return `<div class="mapa"><div class="pt2">Campaña ${E(cp)}</div>${r.svg}</div>`;}).join('');
+    const leg=[...usados.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'es')).map(([n,st])=>`<span class="lgi"><i style="background:${st.bd}"></i>${E(baseCultivo(n))}</span>`).join('');
+    html+=`<h2>Mapa de cultivos · ${E(campo)}</h2><div class="mapas">${mapas}</div>
+      <div class="lg" style="margin-top:8px">${leg}</div>
+      <div class="note">Cada lote está pintado del color de su <b>cultivo de primera</b>. El cuadrado interior marca el <b>cultivo de segunda</b> (con el color de ese cultivo). El borde verde punteado indica que el lote lleva un cultivo de <b>cobertura</b>. Los lotes en gris no están incluidos en este informe. Plano esquemático, no a escala.</div>`;
+  });
+  return html;
+}
+function rotInformeCliente(soloMapa){
   const c=_rotTotCache;
   if(!c||!c.lotes||!c.lotes.length){mostrarSnackbar('Elegí primero el cliente (o los lotes) en los filtros de arriba','red');return;}
   const lotes=c.lotes;
@@ -16804,8 +16860,10 @@ function rotInformeCliente(){
     return `<div class="pie"><div class="pt2">Campaña ${E(cp)}</div><div class="pr"><svg width="140" height="140" viewBox="0 0 140 140">${paths}</svg><div class="pl">${leg}</div></div>${extra}</div>`;
   };
   const tortasHtml=`<div class="pies">${camps.map(torta).join('')}</div><div class="note">Cultivo de primera de cada campaña, de mayor a menor superficie. Los de segunda y de cobertura se detallan debajo de cada torta.</div>`;
+  const mapasHtml=rotMapasHtml(lotes,camps);
   const hoy=new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});
-  const css=`*{box-sizing:border-box}body{font-family:'Segoe UI',Helvetica,Arial,sans-serif;color:#243024;margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  const css=`.mapas{display:flex;flex-wrap:wrap;gap:12px}.mapa{flex:1;min-width:300px;border:1px solid #d9e2d6;border-radius:10px;padding:10px 12px;page-break-inside:avoid}.lgi{font-size:12px;margin-right:4px}.lgi i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid rgba(0,0,0,.2)}
+  *{box-sizing:border-box}body{font-family:'Segoe UI',Helvetica,Arial,sans-serif;color:#243024;margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pg{max-width:980px;margin:0 auto;padding:28px 34px}
   .hd{border-bottom:3px solid #3a6b3e;padding-bottom:12px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
   .hd h1{margin:0;font-size:24px;color:#2c5430}.hd .sub{font-size:13px;color:#5c6b5c;margin-top:3px}.hd .fe{font-size:12px;color:#5c6b5c;text-align:right}
@@ -16832,9 +16890,9 @@ function rotInformeCliente(){
   @media print{.no-print{display:none!important}.pg{padding:0}@page{margin:14mm}}`;
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rotación sugerida${cliNom.length===1?' - '+E(cliNom[0]):''}</title><style>${css}</style></head><body>
   <div class="no-print"><button onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button><span style="font-size:12px;opacity:.9">Se guarda como PDF desde el diálogo de impresión.</span></div>
-  <div class="pg"><div class="hd"><div><h1>Rotación de cultivos sugerida</h1><div class="sub">${E(cliNom.join(' · ')||'—')} · ${lotes.length} lote(s) · ${haTot.toFixed(0)} ha</div></div><div class="fe"><b>Agropciones</b><br>Asesoramiento agronómico<br>${hoy}</div></div>
-  <h2>Superficie por cultivo y campaña</h2>${campHtml}<h2>Visión general de cada campaña</h2>${tortasHtml}
-  <h2>Rotación lote por lote</h2><table><thead>${thead}</thead><tbody>${filas}</tbody></table>
+  <div class="pg"><div class="hd"><div><h1>${soloMapa?'Mapa de cultivos':'Rotación de cultivos sugerida'}</h1><div class="sub">${E(cliNom.join(' · ')||'—')} · ${lotes.length} lote(s) · ${haTot.toFixed(0)} ha</div></div><div class="fe"><b>Agropciones</b><br>Asesoramiento agronómico<br>${hoy}</div></div>
+  ${soloMapa?(mapasHtml||'<div class="note">Este campo todavía no tiene un plano cargado en la app.</div>'):`<h2>Superficie por cultivo y campaña</h2>${campHtml}<h2>Visión general de cada campaña</h2>${tortasHtml}${mapasHtml}
+  <h2>Rotación lote por lote</h2><table><thead>${thead}</thead><tbody>${filas}</tbody></table>`}
   <div class="ft">Propuesta de rotación sujeta a ajustes según las condiciones de cada campaña (clima, precios, napas, malezas y estado de cada lote). </div><div class="ft" style="border:0;margin-top:2px;padding-top:0"><b>Cultivo de cobertura o de servicio (🌱):</b> se siembra antes del cultivo principal para proteger el suelo, controlar malezas y aportar materia orgánica; no se cosecha. &nbsp;<b>Segunda:</b> cultivo que se siembra después de cosechar el de primera, dentro de la misma campaña.</div></div></body></html>`;
   const blob=new Blob([html],{type:'text/html'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
