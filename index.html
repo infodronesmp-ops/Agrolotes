@@ -465,7 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v340</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v341</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -16773,7 +16773,7 @@ function rotMapaSvg(mapa,lotes,cp){
     if(c2){ty=cy+dyi+4;tx+=t('+ '+corto(c2),fs2-1,700,0,st2.fg);}
     out+=tx;
   });
-  return {svg:`<svg viewBox="${mapa.vb}" width="100%" style="max-height:760px;display:block;margin:0 auto" xmlns="http://www.w3.org/2000/svg">${out}</svg>`,usados};
+  return {svg:`<svg viewBox="${mapa.vb}" width="100%" style="display:block;margin:0 auto" xmlns="http://www.w3.org/2000/svg">${out}</svg>`,usados};
 }
 function rotMapasHtml(lotes,camps){
   const E=x=>hEsc(String(x==null?'':x));
@@ -16786,9 +16786,18 @@ function rotMapasHtml(lotes,camps){
     const usados=new Map();
     const mapas=camps.map(cp=>{const r=rotMapaSvg(mapa,porCampo[cid],cp);r.usados.forEach((v,k)=>usados.set(k,v));return `<div class="mapa"><div class="pt2">Campaña ${E(cp)}</div>${r.svg}</div>`;}).join('');
     const leg=[...usados.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'es')).map(([n,st])=>`<span class="lgi"><i style="background:${st.bd}"></i>${E(baseCultivo(n))}</span>`).join('');
-    html+=`<h2>Mapa de cultivos · ${E(campo)}</h2><div class="mapas">${mapas}</div>
+    // superficie por cultivo y campaña (de los lotes de este campo que están en el informe)
+    const sup={};camps.forEach(cp=>{sup[cp]={1:{},2:{},c:{},tot:0,sd:0};lotesExpandCamp(porCampo[cid],cp).forEach(l=>{const ha=l.ha||0,a=getCultivoDeLote(l.id,cp),b=getCultivo2DeLote(l.id,cp),d=getCultivoCobDeLote(l.id,cp);sup[cp].tot+=ha;
+      if(a)sup[cp][1][a]=(sup[cp][1][a]||0)+ha;else sup[cp].sd+=ha;if(b)sup[cp][2][b]=(sup[cp][2][b]||0)+ha;if(d)sup[cp].c[d]=(sup[cp].c[d]||0)+ha;});});
+    const fila=(tipo,tit)=>{const ns=[...new Set(camps.flatMap(cp=>Object.keys(sup[cp][tipo])))].sort((x,y)=>camps.reduce((t,cp)=>t+(sup[cp][tipo][y]||0)-(sup[cp][tipo][x]||0),0));
+      if(!ns.length)return '';
+      return `<tr class="sub"><td colspan="${camps.length+1}">${tit}</td></tr>`+ns.map(n=>{const st=cultEstilo(n)||{bd:'#999'};return `<tr><td class="tn"><i style="background:${st.bd}"></i>${E(baseCultivo(n))}</td>${camps.map(cp=>{const h=sup[cp][tipo][n]||0;return `<td class="tv">${h?`<b>${h.toFixed(h%1?1:0)} ha</b> <span>${tipo==='1'?(h/(sup[cp].tot||1)*100).toFixed(0)+'%':''}</span>`:'—'}</td>`;}).join('')}</tr>`;}).join('');};
+    const sd=camps.some(cp=>sup[cp].sd>0.5)?`<tr><td class="tn"><i style="background:#d5d9d3"></i>Sin definir</td>${camps.map(cp=>`<td class="tv">${sup[cp].sd>0.5?'<b>'+sup[cp].sd.toFixed(0)+' ha</b>':'—'}</td>`).join('')}</tr>`:'';
+    const tabla=`<table class="rs"><thead><tr><th>Superficie por cultivo</th>${camps.map(cp=>`<th>${E(cp)}</th>`).join('')}</tr></thead><tbody>${fila('1','Cultivo de primera')}${sd}${fila('2','Cultivo de segunda')}${fila('c','🌱 Cobertura / servicio')}<tr class="tot"><td>Superficie total del campo</td>${camps.map(cp=>`<td class="tv"><b>${sup[cp].tot.toFixed(0)} ha</b></td>`).join('')}</tr></tbody></table>`;
+    html+=`<div class="sec-mapa"><h2>Mapa de cultivos · ${E(campo)}</h2><div class="mapas">${mapas}</div>
       <div class="lg" style="margin-top:8px">${leg}</div>
-      <div class="note">Cada lote está pintado del color de su <b>cultivo de primera</b>. El cuadrado interior marca el <b>cultivo de segunda</b> (con el color de ese cultivo). El borde verde punteado indica que el lote lleva un cultivo de <b>cobertura</b>. Los lotes en gris no están incluidos en este informe. Plano esquemático, no a escala.</div>`;
+      <div class="note">Cada lote está pintado del color de su <b>cultivo de primera</b>. El cuadrado interior marca el <b>cultivo de segunda</b> (con el color de ese cultivo). El borde verde punteado indica que el lote lleva un cultivo de <b>cobertura</b>. Los lotes en gris no están incluidos en este informe. Plano esquemático, no a escala.</div>
+      <h2>Superficie por cultivo y campaña · ${E(campo)}</h2>${tabla}<div class="note">Las hectáreas de segunda se suman además de las de primera (el mismo lote da dos cultivos en el año), por eso no suman el total del campo.</div></div>`;
   });
   return html;
 }
@@ -16862,7 +16871,7 @@ function rotInformeCliente(soloMapa){
   const tortasHtml=`<div class="pies">${camps.map(torta).join('')}</div><div class="note">Cultivo de primera de cada campaña, de mayor a menor superficie. Los de segunda y de cobertura se detallan debajo de cada torta.</div>`;
   const mapasHtml=rotMapasHtml(lotes,camps);
   const hoy=new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});
-  const css=`.mapas{display:flex;flex-wrap:wrap;gap:12px}.mapa{flex:1;min-width:300px;border:1px solid #d9e2d6;border-radius:10px;padding:10px 12px;page-break-inside:avoid}.lgi{font-size:12px;margin-right:4px}.lgi i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid rgba(0,0,0,.2)}
+  const css=`.sec-mapa{page-break-before:always}.solo .sec-mapa{page-break-before:auto}h2{page-break-after:avoid}.mapas{display:block;font-size:0;margin:0 -5px}.mapa{display:inline-block;vertical-align:top;width:calc(50% - 10px);margin:0 5px 10px;border:1px solid #d9e2d6;border-radius:10px;padding:8px 10px;page-break-inside:avoid;break-inside:avoid;font-size:13px}.mapa:only-child{width:calc(100% - 10px);max-width:560px;display:block;margin:0 auto 10px}.mapa .pt2{font-size:13px}.mapa svg{max-height:470px}table.rs{width:100%;border-collapse:collapse;font-size:12px;page-break-inside:avoid}table.rs th{text-align:right}table.rs th:first-child{text-align:left}.rs .sub td{background:#eef3ec;font-weight:700;color:#2c5430;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.rs .tn i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}.rs .tv{text-align:right;white-space:nowrap}.rs .tv span{color:#6a786a;font-size:11px}.rs .tot td{border-top:2px solid #3a6b3e;font-weight:700;background:#f6f9f5}.lgi{font-size:12px;margin-right:4px}.lgi i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid rgba(0,0,0,.2)}
   *{box-sizing:border-box}body{font-family:'Segoe UI',Helvetica,Arial,sans-serif;color:#243024;margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pg{max-width:980px;margin:0 auto;padding:28px 34px}
   .hd{border-bottom:3px solid #3a6b3e;padding-bottom:12px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
@@ -16890,7 +16899,7 @@ function rotInformeCliente(soloMapa){
   @media print{.no-print{display:none!important}.pg{padding:0}@page{margin:14mm}}`;
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rotación sugerida${cliNom.length===1?' - '+E(cliNom[0]):''}</title><style>${css}</style></head><body>
   <div class="no-print"><button onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button><span style="font-size:12px;opacity:.9">Se guarda como PDF desde el diálogo de impresión.</span></div>
-  <div class="pg"><div class="hd"><div><h1>${soloMapa?'Mapa de cultivos':'Rotación de cultivos sugerida'}</h1><div class="sub">${E(cliNom.join(' · ')||'—')} · ${lotes.length} lote(s) · ${haTot.toFixed(0)} ha</div></div><div class="fe"><b>Agropciones</b><br>Asesoramiento agronómico<br>${hoy}</div></div>
+  <div class="pg${soloMapa?' solo':''}"><div class="hd"><div><h1>${soloMapa?'Mapa de cultivos':'Rotación de cultivos sugerida'}</h1><div class="sub">${E(cliNom.join(' · ')||'—')} · ${lotes.length} lote(s) · ${haTot.toFixed(0)} ha</div></div><div class="fe"><b>Agropciones</b><br>Asesoramiento agronómico<br>${hoy}</div></div>
   ${soloMapa?(mapasHtml||'<div class="note">Este campo todavía no tiene un plano cargado en la app.</div>'):`<h2>Superficie por cultivo y campaña</h2>${campHtml}<h2>Visión general de cada campaña</h2>${tortasHtml}${mapasHtml}
   <h2>Rotación lote por lote</h2><table><thead>${thead}</thead><tbody>${filas}</tbody></table>`}
   <div class="ft">Propuesta de rotación sujeta a ajustes según las condiciones de cada campaña (clima, precios, napas, malezas y estado de cada lote). </div><div class="ft" style="border:0;margin-top:2px;padding-top:0"><b>Cultivo de cobertura o de servicio (🌱):</b> se siembra antes del cultivo principal para proteger el suelo, controlar malezas y aportar materia orgánica; no se cosecha. &nbsp;<b>Segunda:</b> cultivo que se siembra después de cosechar el de primera, dentro de la misma campaña.</div></div></body></html>`;
