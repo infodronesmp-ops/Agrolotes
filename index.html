@@ -465,7 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v348</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v352</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -2288,10 +2288,10 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <!-- ══ MODAL CONFIRMACIÓN GENÉRICA (reemplaza confirm() del navegador) ══ -->
 <div class="mo" id="modal-confirm-generico">
   <div class="modal" style="max-width:380px">
-    <div class="mh"><span class="mt">Confirmar</span><button class="mx" onclick="_confirmGenericoNo()">✕</button></div>
+    <div class="mh"><span class="mt" id="confirm-generico-titulo">Confirmar</span><button class="mx" onclick="_confirmGenericoNo()">✕</button></div>
     <div class="mb"><p id="confirm-generico-msg" style="font-size:13px;color:var(--text)"></p></div>
     <div class="mf">
-      <button class="btn bs" onclick="_confirmGenericoNo()">Cancelar</button>
+      <button class="btn bs" id="confirm-generico-btn-no" onclick="_confirmGenericoNo()">Cancelar</button>
       <button class="btn bd" id="confirm-generico-btn-si" onclick="_confirmGenericoSi()">Eliminar</button>
     </div>
   </div>
@@ -3238,10 +3238,10 @@ function obligatoriasFaltantes(){
     const sPlan=siembras.filter(i=>i.estado!=='Realizada').map(i=>i.fechaFin||i.fecha).filter(Boolean).sort()[0]||null;
     const sRefL=sReal||sPlan; // para el barbecho largo alcanza con la siembra planificada
     if(sRefL){
-      const ap=items.filter(i=>i.tipo==='Aplicación');
+      const ap=items.filter(i=>i.tipo==='Aplicación'||i.tipo==='Laboreo mecánico');
       const d20=new Date(sRefL);d20.setDate(d20.getDate()-20);const aviso=d20.toISOString().slice(0,10);
       const cul0=`${roles[0].cultivo} (${ROL_LABEL[roles[0].rol]})`;
-      if(hoy>=aviso&&!ap.some(i=>planColumnaDe(i,sRefL)==='apBarbLargo'))falta('apBarbLargo','Aplicación barbecho largo','Aplicación',aviso,cul0);
+      if(hoy>=aviso&&!ap.some(i=>planColumnaDe(i,sRefL)==='apBarbLargo')){const dl=new Date(sRefL);dl.setDate(dl.getDate()-DIAS_BARBECHO_LARGO);falta('apBarbLargo','Barbecho largo: aplicación o laboreo (más de '+DIAS_BARBECHO_LARGO+' días antes de la siembra)','Aplicación',dl.toISOString().slice(0,10),cul0);}
     }
     if(sReal){
       const cols=new Set(items.filter(i=>i.tipo==='Aplicación').map(i=>planColumnaDe(i,sReal)));
@@ -3538,7 +3538,7 @@ function revisarSecciones(){
     {t:'👤 Sin responsable',d:'Pendientes que no tienen a nadie asignado.',items:acts.filter(a=>!a.responsable).map(A).concat(progs.filter(r=>!r.responsable).map(R))},
     {t:'📅 Pendientes sin fecha límite',d:'Sin fecha límite nunca aparecen como vencidas.',items:acts.filter(a=>!a.fechaFin).map(A).concat(progs.filter(r=>!r.fechaLimite).map(R))},
     {t:'⚠️ Relevamientos en borrador',d:'Los que quedaron a medias.',items:(DB.relevamientos||[]).filter(r=>!r.borrado&&r.estado==='Borrador').map(R)},
-    {t:'🧩 Actividades obligatorias faltantes',d:'Siembra y cosecha pasada la fecha teórica sin cargar como realizada (fechas en Cultivos › 📅 Fechas teóricas; la campaña anterior también si quedó sin cosechar). El lote cambia de campaña recién cuando cargás la cosecha realizada; barbecho largo desde 20 días antes de la siembra; barbecho corto y post-emergente cuando la siembra ya se hizo. "No se hizo" las saca del reporte.',items:(_obligCache=obligatoriasFaltantes()).map((o,i)=>({k:'falta',o,i}))},
+    {t:'🧩 Actividades obligatorias faltantes',d:'Siembra y cosecha pasada la fecha teórica sin cargar como realizada (fechas en Cultivos › 📅 Fechas teóricas; la campaña anterior también si quedó sin cosechar). El lote cambia de campaña recién cuando cargás la cosecha realizada; barbecho largo: se avisa desde 20 días antes de la siembra y cuenta como largo una aplicación o un laboreo mecánico hecho más de 45 días antes de sembrar; barbecho corto y post-emergente cuando la siembra ya se hizo. "No se hizo" las saca del reporte.',items:(_obligCache=obligatoriasFaltantes()).map((o,i)=>({k:'falta',o,i}))},
     {t:'🔜 Cambiaron de campaña y falta definir el cultivo',d:'Cargaste la cosecha y el lote pasó a la campaña que viene, pero todavía no tiene cultivo para ella. Elegilo acá, o "Sin cultivo (a propósito)".',items:lotesSinCultivoSig().map(x=>({k:'lsig',o:x.lote,camp:x.camp,desde:x.desde}))},
     {t:'👯 Duplicados',d:'Lotes repetidos en un mismo campo, cultivos, diagnósticos o productos con el mismo nombre. Unificá o borrá el que sobra (tocá para abrir).',items:duplicadosItems()},
     {t:'📍 Lotes sin ubicación',d:'Les falta cargar la ubicación (coordenadas o link de Google Maps) — sirve para el botón "¿Qué lote es este?".',items:(DB.lotes||[]).filter(l=>l.lat==null||l.lng==null).sort((a,b)=>(a.clienteId||'').localeCompare(b.clienteId||'')||naturalCmp(a.nombre,b.nombre)).map(o=>({k:'lote',o}))},
@@ -4340,6 +4340,8 @@ function planItemsDeLote(loteId,camp){
 // que es lo que "pre-siembra" quería decir en ese entonces.
 function planColumnaDe(it,siembraRef){
   if(it.tipo==='Siembra')return'siembra';
+  // Un laboreo mecánico hecho más de DIAS_BARBECHO_LARGO días antes de la siembra también es barbecho largo
+  if(it.tipo==='Laboreo mecánico'){if(siembraRef&&it.ref&&(new Date(siembraRef)-new Date(it.ref))/86400000>DIAS_BARBECHO_LARGO)return'apBarbLargo';return'otras';}
   if(it.tipo==='Cosecha')return'cosecha';
   if(it.tipo==='Relevamiento'){
     if(it.momento==='pre')return'relPre';
@@ -6619,7 +6621,9 @@ function fl(v){return v&&FO[parseInt(v)]?FO[parseInt(v)]:'—';}
 let _confirmCb=null;
 function confirmarAccion(msg,cb,labelSi){
   const el=document.getElementById('confirm-generico-msg');
-  if(el)el.textContent=msg;
+  if(el){el.textContent=msg;el.style.whiteSpace='pre-line';}
+  const tt=document.getElementById('confirm-generico-titulo');if(tt)tt.textContent='Confirmar';
+  const bn=document.getElementById('confirm-generico-btn-no');if(bn)bn.style.display='';
   const btn=document.getElementById('confirm-generico-btn-si');
   if(btn){
     btn.textContent=labelSi||'Eliminar';
@@ -6627,6 +6631,26 @@ function confirmarAccion(msg,cb,labelSi){
   }
   _confirmCb=cb;
   openModal('modal-confirm-generico');
+}
+// Aviso que NO se va solo: queda en pantalla hasta que se aprieta Aceptar (para lo que no se pudo hacer)
+function avisoAceptar(msg,titulo){
+  const el=document.getElementById('confirm-generico-msg');if(el){el.textContent=msg;el.style.whiteSpace='pre-line';}
+  const tt=document.getElementById('confirm-generico-titulo');if(tt)tt.textContent=titulo||'Atención';
+  const bn=document.getElementById('confirm-generico-btn-no');if(bn)bn.style.display='none';
+  const btn=document.getElementById('confirm-generico-btn-si');if(btn){btn.textContent='Aceptar';btn.className='btn bp';}
+  _confirmCb=null;
+  openModal('modal-confirm-generico');
+}
+// Por qué una siembra/cosecha NO se creó en un lote (cuando se carga en varios lotes juntos). '' = sí se puede crear
+function _scMotivoSalto(o){
+  if(scChequear(o))return 'ya tiene esa '+String(o.tipo).toLowerCase()+' cargada';
+  const bq=scSegundaBloqueo(o);
+  if(bq)return /no puede ser antes/.test(bq.msg)?'la siembra de 2ª no puede ser antes de la cosecha del primer cultivo':'es siembra de 2ª y todavía no está cargada la cosecha del primer cultivo';
+  return '';
+}
+function _scAvisoSaltadas(tipo,lista){
+  if(!lista.length)return;
+  avisoAceptar('⚠️ En '+lista.length+' lote(s) NO se creó la '+String(tipo).toLowerCase()+':\n\n'+lista.slice(0,15).map(x=>'• '+x).join('\n')+(lista.length>15?'\n• … y '+(lista.length-15)+' más':'')+'\n\nEn los demás lotes sí quedó cargada.','No se creó en todos los lotes');
 }
 function _confirmGenericoSi(){
   const cb=_confirmCb;_confirmCb=null;
@@ -13322,10 +13346,10 @@ function tlGuardarActividadMasiva(){
     ['variedad','densidad','rendimiento','perdida','resiembra','labor','fprod','fdosis'].forEach(k=>{
       const el=document.getElementById('act-'+k);if(el&&el.value.trim())datos[k]=el.value.trim();
     });
-    let _scSalt=0;
+    let _scSalt=0;const _scLista=[];
     loteIds.forEach(loteId=>{
       const lote=_findLote(l=>l.id===loteId);if(!lote)return;
-      if(tipo==='Siembra'||tipo==='Cosecha'){const _o={tipo,loteId,campaña,id:null,fechaRealizacion:fechaReal};if(scChequear(_o)||scSegundaBloqueo(_o)){_scSalt++;return;}}
+      if(tipo==='Siembra'||tipo==='Cosecha'){const _o={tipo,loteId,campaña,id:null,fechaRealizacion:fechaReal};const _mv=_scMotivoSalto(_o);if(_mv){_scSalt++;_scLista.push((lote.nombre||'?')+': '+_mv);return;}}
       const actObj={
         id:uid(),loteId,clienteId:lote.clienteId,campoId:lote.campoId,
         tipo,fecha:fechaA,fechaFin:fechaFinA||null,campaña,obs,datos,
@@ -13340,6 +13364,7 @@ function tlGuardarActividadMasiva(){
     });
     save();closeModal('modal-act-masiva');
     mostrarSnackbar(`✅ Actividad "${tipo}" creada en ${count} lote(s)`+(_scSalt?` — ${_scSalt} lote(s) ya tenían esa ${tipo.toLowerCase()} y no se repitió`:''),_scSalt?'amber':undefined);
+    _scAvisoSaltadas(tipo,_scLista);
   }
   _tlMasivaCarrito=new Set();
   _tlMasivaMomento=null;
@@ -14464,13 +14489,13 @@ function saveActividad(){
     if(!obj.rol&&obj._rolAuto)obj.rol=obj._rolAuto;
     delete obj._rolAuto;
   }
-  let _scSaltadas=0;
+  let _scSaltadas=0;const _scListaM=[];
   if(esMultiAct){
     // Una copia completa e independiente por cada lote (cada una con SU
     // cliente/campo/lote y SU propio código), sin relevamiento de origen.
     _actMultiLotes.forEach(lid=>{
       const l=_findLote(x=>x.id===lid);if(!l)return;
-      if(tipo==='Siembra'||tipo==='Cosecha'){const _t={...obj,id:uid(),loteId:l.id,campaña:_pcMap[l.id]||obj.campaña,rol:undefined};if(scChequear(_t)||scSegundaBloqueo({..._t,fechaRealizacion:obj.fechaRealizacion})){_scSaltadas++;return;}obj.rol=undefined;}
+      if(tipo==='Siembra'||tipo==='Cosecha'){const _t={...obj,id:uid(),loteId:l.id,campaña:_pcMap[l.id]||obj.campaña,rol:undefined};const _mv=_scMotivoSalto({..._t,fechaRealizacion:obj.fechaRealizacion});if(_mv){_scSaltadas++;_scListaM.push((l.nombre||'?')+': '+_mv);return;}obj.rol=undefined;}
       const copia={...obj,campaña:(_sigCamp&&_sigModo==='solo'&&_sigLotes.includes(l.id))?_sigCamp:(_pcMap[l.id]||obj.campaña),id:uid(),loteId:l.id,clienteId:l.clienteId,campoId:l.campoId,datos:{...(obj.datos||{})},corto:nextActCodigo()};
       if(tipo==='Aplicación'){
         copia.productos=((_sigModo==='mixta'&&_sigLotes.includes(l.id))?_sigPartes.resto:(obj.productos||[])).map(p=>({...p}));
@@ -14497,7 +14522,8 @@ function saveActividad(){
   if(tipo==='Cosecha'){try{const m=reconciliarCampanas(esMultiAct?_actMultiLotes:[obj.loteId]);}catch(e){}}
   {const sp=(tipo==='Aplicación'&&window._aplSinPrecio)||[];window._aplSinPrecio=null;
   if(sp.length)mostrarSnackbar('⚠️ Guardada, pero sin precio: '+sp.join(', ')+'. Cargá el precio en Productos o el costo no cuenta.','amber');
-  else mostrarSnackbar(esMultiAct?`✅ Actividad "${tipo}" creada en ${creadasMulti} lotes`+(_scSaltadas?` — ${_scSaltadas} lote(s) ya tenían esa ${tipo.toLowerCase()} y no se repitió`:''):'✅ Actividad guardada');}
+  else mostrarSnackbar(esMultiAct?`✅ Actividad "${tipo}" creada en ${creadasMulti} lotes`+(_scSaltadas?` — en ${_scSaltadas} NO se creó (mirá el aviso)`:''):'✅ Actividad guardada');
+  if(esMultiAct)_scAvisoSaltadas(tipo,_scListaM);}
   if(document.getElementById('lote-detail-content')&&_actLoteCtx){const _c=(typeof _loteDetailCtx!=='undefined'&&_loteDetailCtx)?_loteDetailCtx:{loteId:loteBaseId(_actLoteCtx.loteId),cliId:_actLoteCtx.cliId,campoId:_actLoteCtx.campoId};renderLoteDetail(_c.loteId,_c.cliId,_c.campoId);}
   if(document.getElementById('act-m-body'))renderActividadesMaster();
   if(document.getElementById('plan-body'))renderPlanificacion();
@@ -15759,7 +15785,8 @@ function renderActItem(item,loteIdPpal,cliId,campoId){
   } else if(item.tipo==='Relevamiento'&&item.estado==='Pendiente'){
     extra=`<div style="margin-top:6px;font-size:11px;color:var(--text3)">📅 Relevamiento programado — todavía no se cargó el diagnóstico.</div>`;
   } else if(Object.keys(item.datos||{}).length){
-    const dataStr=Object.entries(item.datos).map(([k,v])=>`<span class="badge bg-gray" style="font-size:10px">${v}</span>`).join(' ');
+    const _dl={variedad:item.tipo==='Cosecha'?'Cultivo':'Cultivo/variedad',densidad:'Densidad',rendimiento:'Rinde',perdida:'',resiembra:'',labor:'Labor',fprod:'Producto',fdosis:'Dosis'};
+    const dataStr=Object.entries(item.datos).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>`<span class="badge bg-gray" style="font-size:10px" title="${hEsc(k)}">${_dl[k]?hEsc(_dl[k])+': ':''}${hEsc(String(v))}</span>`).join(' ');
     extra=`<div style="margin-top:5px">${dataStr}</div>`;
   }
   // Actividad derivada de un relevamiento: cadena completa de origen (R3 ↩ R2 ↩ R1), cada uno cliqueable
