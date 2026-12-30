@@ -465,7 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v352</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v353</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -5996,6 +5996,34 @@ async function repararApp(){
   }catch(e){console.warn('Reparar:',e);}
   location.reload();
 }
+// ── Aviso de versión nueva: compara la versión que está corriendo con la que hay publicada en la misma dirección
+function _verActual(){const e=document.querySelector('[title="Versión de la app instalada"]');return e?parseInt(String(e.textContent).replace(/\D/g,''))||0:0;}
+let _verChkTs=0;
+async function _verRevisar(forzar){
+  if(!/^https?:$/.test(location.protocol))return;
+  if(!forzar&&Date.now()-_verChkTs<180000)return;
+  _verChkTs=Date.now();
+  try{
+    const r=await fetch(location.pathname+'?_v='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const t=await r.text();const m=t.match(/Versión de la app instalada">v(\d+)/);
+    const mia=_verActual();
+    if(m&&+m[1]>mia&&!document.getElementById('ver-nueva')){
+      const b=document.createElement('div');b.id='ver-nueva';
+      b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:100001;background:#2e6b3e;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35);font-size:14px';
+      b.innerHTML='<div style="flex:1">🔄 Hay una versión nueva (v'+m[1]+'). Estás usando la v'+mia+'.</div><button type="button" id="ver-nueva-btn" style="background:#fff;color:#2e6b3e;border:0;border-radius:9px;padding:9px 14px;font-weight:700;font-size:14px;cursor:pointer">Actualizar ahora</button>';
+      document.body.appendChild(b);
+      document.getElementById('ver-nueva-btn').onclick=async()=>{
+        try{try{_rapPersist();}catch(e){}
+          if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(x=>x.unregister()));}
+          if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}
+        }catch(e){}
+        location.replace(location.pathname+'?r='+Date.now());
+      };
+    }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)_verRevisar(false);});
+window.addEventListener('load',()=>setTimeout(()=>_verRevisar(true),4000));
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 
 // ══ NAV ══
@@ -8640,7 +8668,7 @@ function rapDiagPicker(){
   const d=document.createElement('div');d.id='rap-dpick';
   // Se ajusta al área visible: cuando se abre el teclado del celular, la hoja queda ARRIBA y entera sobre el teclado.
   d.style.cssText='position:fixed;left:0;right:0;top:0;height:100%;background:rgba(0,0,0,.5);z-index:100000;display:flex;align-items:flex-start;justify-content:center';
-  d.innerHTML='<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:0 0 14px 14px;padding:12px;width:100%;max-width:520px;max-height:100%;display:flex;flex-direction:column;box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>🌿 Elegir diagnóstico</strong><button type="button" id="rdp-x" class="btn bp bxs" style="padding:8px 16px;font-size:14px">✔ Listo</button></div><input type="text" id="rdp-q" class="fi" placeholder="Buscar o escribir el nombre..." autocomplete="off" style="font-size:16px;margin-bottom:6px"><div id="rdp-new"></div><div id="rdp-sug"></div><div id="rdp-cat" style="margin-bottom:4px"></div><div id="rdp-l" style="overflow:auto;flex:1;min-height:0"></div></div>';
+  d.innerHTML='<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:0 0 14px 14px;padding:12px;width:100%;max-width:520px;max-height:100%;display:flex;flex-direction:column;box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>🌿 Elegir diagnóstico</strong><button type="button" id="rdp-x" class="btn bp bxs" style="padding:8px 16px;font-size:14px">✔ Listo</button></div><input type="text" id="rdp-q" class="fi" placeholder="Buscar o escribir el nombre..." autocomplete="off" style="font-size:16px;margin-bottom:6px"><div id="rdp-body" style="overflow:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch"><div id="rdp-new"></div><div id="rdp-sug"></div><div id="rdp-cat" style="margin-bottom:4px"></div><div id="rdp-l"></div></div></div>';
   document.body.appendChild(d);
   const vv=window.visualViewport;
   const ajustar=()=>{if(!vv)return;d.style.height=vv.height+'px';d.style.top=vv.offsetTop+'px';};
@@ -8653,14 +8681,16 @@ function rapDiagPicker(){
     const lista=(DB.malezas||[]).filter(m=>!m.borrado&&(!cat||(m.categoria||'Maleza')===cat)).map(m=>({m,sc:q?_diagScore(q,m):0})).filter(x=>!q||x.sc>0).sort((a,b)=>(b.sc-a.sc)||(a.m.comun||a.m.cientifico||'').localeCompare(b.m.comun||b.m.cientifico||'')).map(x=>x.m);
     // Crear nuevo: arriba, pegado al buscador (no queda tapado por el teclado)
     document.getElementById('rdp-new').innerHTML=(!q)?`<div style="font-size:12px;margin-bottom:6px;color:var(--text2,#666)">➕ ¿No está en la lista? <strong>Escribí el nombre arriba</strong> y elegí qué es para crearlo en el momento.</div>`:(q&&!lista.some(m=>(m.comun||m.cientifico||'').toLowerCase()===q))
-      ?`<div style="background:var(--accent-bg);border-radius:8px;padding:8px;margin-bottom:6px"><div style="font-size:12px;margin-bottom:5px">¿No está? Crear «<strong>${hEsc(q)}</strong>» como:</div>`+categoriasDiag().map(c=>`<button type="button" data-new="${hEsc(c.nombre)}" class="btn bs" style="padding:9px 12px;margin:0 6px 6px 0" style="margin:0 5px 4px 0">${c.icono} ${hEsc(c.nombre)}</button>`).join('')+`<div class="muted" style="font-size:11px">Queda en el catálogo y en Para revisar para completar el nombre científico.</div></div>`:'';
+      ?`<div style="background:var(--accent-bg);border-radius:8px;padding:6px 8px;margin-bottom:6px"><div style="font-size:12px;margin-bottom:4px">¿No está? Crear «<strong>${hEsc(q)}</strong>» como:</div><div style="display:flex;gap:6px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;padding-bottom:2px">`+categoriasDiag().map(c=>`<button type="button" data-new="${hEsc(c.nombre)}" class="btn bs" style="padding:9px 12px;flex:0 0 auto">${c.icono} ${hEsc(c.nombre)}</button>`).join('')+`</div></div>`:'';
     const sug=sugeridos.filter(x=>!_rapDiag.some(y=>y.nombre===x.nombre));
     document.getElementById('rdp-sug').innerHTML=(!q&&sug.length)?`<div style="font-size:12px;font-weight:700;margin:2px 0 5px">⭐ Ya registrados en este lote</div><div style="margin-bottom:6px">`+sug.map(x=>`<button type="button" data-sug="${hEsc(x.nombre)}" data-c="${hEsc(x.categoria)}" style="margin:0 6px 6px 0;padding:8px 11px;border-radius:16px;border:1px solid var(--accent);background:var(--card);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit">${diagIcono(x.categoria)} ${hEsc(x.nombre)}${x.n>1?' ×'+x.n:''}</button>`).join('')+`</div>`:'';
-    document.getElementById('rdp-cat').innerHTML=['Todos'].concat(categoriasDiag().map(c=>c.nombre)).map(n=>{const on=(n==='Todos'&&!cat)||n===cat;return `<button type="button" data-cat="${hEsc(n)}" style="margin:0 5px 5px 0;padding:5px 10px;border-radius:14px;border:1px solid ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:12px;cursor:pointer;font-family:inherit">${n==='Todos'?n:diagIcono(n)+' '+n}</button>`;}).join('');
+    const _cb=document.getElementById('rdp-cat');_cb.style.cssText='display:'+(q?'none':'flex')+';gap:5px;overflow-x:auto;white-space:nowrap;margin-bottom:4px';
+    _cb.innerHTML=['Todos'].concat(categoriasDiag().map(c=>c.nombre)).map(n=>{const on=(n==='Todos'&&!cat)||n===cat;return `<button type="button" data-cat="${hEsc(n)}" style="flex:0 0 auto;margin:0 0 5px 0;padding:6px 11px;border-radius:14px;border:1px solid ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'var(--card)'};color:${on?'#fff':'var(--text)'};font-size:12px;cursor:pointer;font-family:inherit">${n==='Todos'?n:diagIcono(n)+' '+n}</button>`;}).join('');
     document.getElementById('rdp-l').innerHTML=lista.map(m=>{const val=m.comun||m.cientifico;const ya=_rapDiag.some(x=>x.nombre===val);return `<div data-v="${hEsc(val)}" data-c="${hEsc(m.categoria||'Maleza')}" style="padding:10px 6px;border-top:1px solid var(--border);cursor:pointer;${ya?'opacity:.45':''}">${diagIcono(m.categoria||'Maleza')} <strong>${hEsc(m.comun||m.cientifico)}</strong>${m.comun&&m.cientifico&&m.comun!==m.cientifico?' <span class="muted" style="font-size:12px">'+hEsc(m.cientifico)+'</span>':''}${ya?' ✔':''}</div>`;}).join('')||'<div class="muted" style="padding:10px">Sin resultados</div>';
   };
   // Se puede sumar varios seguidos: la hoja queda abierta hasta tocar "Listo"
   const agregar=(nombre,categoria)=>{if(!_rapDiag.some(x=>x.nombre===nombre)){_rapDiag.push({nombre,categoria,densidad:'',estadio:'',nota:''});_rapEstructPintar();_rapPersist();}pintar();};
+  d.addEventListener('mousedown',e=>{if(e.target.closest('button,[data-v]'))e.preventDefault();});
   d.addEventListener('click',e=>{
     if(e.target.id==='rdp-x'||e.target===d){cerrar();return;}
     const b=e.target.closest('button[data-cat]');if(b){cat=b.dataset.cat==='Todos'?'':b.dataset.cat;pintar();return;}
