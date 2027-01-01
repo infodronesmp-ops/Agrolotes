@@ -465,7 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v358</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v360</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -11125,6 +11125,43 @@ function totalADosisRow(idx,pfx='pr'){
   di.value=String(redondDosis(t/(ha*(convUnidad(uni).f||1)),uni));
   calcCostoRow(idx,pfx);
 }
+// Subárea dentro de una misma aplicación: el producto va solo a una parte del lote (en % o en ha; se sincronizan)
+function facSync(idx,pfx,desde){
+  const haL=haLoteModal(pfx),fe=document.getElementById(pfx+'-f-'+idx),fh=document.getElementById(pfx+'-fh-'+idx),fr=document.getElementById(pfx+'-fr-'+idx);
+  if(!fe||!fh)return;
+  if(desde==='ha'&&haL){let h=parseFloat(fh.value);if(isNaN(h)||h<=0){fe.value=100;}else{if(h>haL)h=haL;fe.value=Math.round(h/haL*10000)/100;}}
+  else if(haL){const pc=parseFloat(fe.value)||100;fh.value=Math.round(haL*pc/100*100)/100;}
+  const pc2=parseFloat(fe.value)||100;
+  if(fr)fr.textContent=(haL&&pc2<100)?('· resto sin este producto: '+(Math.round(haL*(100-pc2))/100).toString().replace(/\.0+$/,'')+' ha'):'';
+  calcCostoRow(idx,pfx);
+}
+// Agrupa visualmente los productos por superficie: "Todo el lote" / "Sector de X ha" (+ el resto vacío, listo para completar)
+function facAgrupar(pfx){
+  const cont=document.getElementById(pfx==='adpr'?'act-apl-prod-rows':'prod-rows');if(!cont)return;
+  cont.querySelectorAll('.fac-hd').forEach(x=>x.remove());
+  const rows=[...cont.children].filter(x=>new RegExp('^'+pfx+'-\\d+$').test(x.id));
+  if(!rows.length)return;
+  const haL=haLoteModal(pfx);
+  const fOf=r=>{const i=r.id.split('-').pop();return Math.round((parseFloat(document.getElementById(pfx+'-f-'+i)?.value)||100)*10)/10;};
+  const grupos=new Map();
+  rows.forEach(r=>{const f=fOf(r);if(!grupos.has(f))grupos.set(f,[]);grupos.get(f).push(r);});
+  const fs=[...grupos.keys()].sort((a,b)=>b-a);
+  const parciales=fs.filter(f=>f<100),suma=parciales.reduce((t,f)=>t+f,0);
+  const hayResto=!grupos.has(100)&&parciales.length&&suma<99.9;
+  if(fs.length<2&&!hayResto)return;
+  const fmt=n=>(Math.round(n*100)/100).toString().replace('.',',');
+  const hd=(f,vacio)=>{
+    const d=document.createElement('div');d.className='fac-hd';
+    const ha=haL?haL*f/100:0;
+    const tit=f>=100?'🟩 Todo el lote'+(haL?' · '+fmt(ha)+' ha':''):(vacio?'⬜ Resto del lote':'🟨 Sector')+(haL?' · '+fmt(ha)+' ha':'')+' ('+fmt(f)+'%)';
+    d.style.cssText='display:flex;align-items:center;gap:10px;margin:12px 0 6px;padding:5px 9px;border-radius:var(--r);font-size:12px;font-weight:700;background:'+(f>=100?'var(--bg2)':vacio?'var(--bg2)':'var(--amber-bg)')+';border-left:3px solid '+(f>=100?'var(--accent)':'var(--amber)');
+    d.innerHTML='<span>'+tit+(vacio?' <span style="font-weight:400;opacity:.7">— todavía sin productos</span>':'')+'</span><button type="button" class="btn bs bxs" style="margin-left:auto" onclick="facAgregarEn(\''+pfx+'\','+f+')">＋ Agregar producto acá</button>';
+    return d;
+  };
+  fs.forEach(f=>{cont.appendChild(hd(f,false));grupos.get(f).forEach(r=>cont.appendChild(r));});
+  if(hayResto){const f=Math.round((100-suma)*10)/10;cont.appendChild(hd(f,true));}
+}
+function facAgregarEn(pfx,f){if(pfx==='adpr')addProdRowApl({factor:f/100});else addProdRow({factor:f/100});setTimeout(()=>facAgrupar(pfx),80);}
 function calcCostoRow(idx,pfx='pr'){
   syncTotalRow(idx,pfx);
   const pid=document.getElementById(pfx+'-p-'+idx)?.value;
@@ -11176,7 +11213,7 @@ function addProdRow(data=null){
   d.id='pr-'+idx;d.style.cssText='display:flex;gap:8px;margin-bottom:7px;flex-wrap:wrap;align-items:center';
   const opts=productosOrdenados().map(p=>`<option value="${p.id}"${data?.productoId===p.id?' selected':''}>${p.nombre} (${p.tipo||'—'})</option>`).join('');
   const precioGuardado=data?.precioUSD||'';
-  const factorGuardado=data?.factor!==undefined?Math.round((data.factor)*100):100;
+  const factorGuardado=data?.factor!==undefined?Math.round((data.factor)*1000)/10:100;
   d.innerHTML=`
     <select id="pr-p-${idx}" class="fi" style="flex:2;min-width:140px" onchange="autoFillPrecio(${idx})"><option value="">Producto...</option>${opts}</select>
     <input type="number" id="pr-d-${idx}" value="${data?.dosis||''}" step="0.01" placeholder="Dosis" class="fi" style="width:78px" oninput="calcCostoRow(${idx})">
@@ -11199,7 +11236,10 @@ function addProdRow(data=null){
     </div>
     <div style="display:flex;align-items:center;gap:3px;flex-shrink:0" title="% del lote al que se aplica este producto (100% = todo el lote)">
       <span style="font-size:10px;color:var(--text3)">%lote</span>
-      <input type="number" id="pr-f-${idx}" value="${factorGuardado}" min="1" max="100" step="1" placeholder="100" class="fi" style="width:54px" oninput="calcCostoRow(${idx})" title="% del lote">
+      <input type="number" id="pr-f-${idx}" value="${factorGuardado}" min="0.1" max="100" step="0.1" placeholder="100" class="fi" style="width:58px" oninput="facSync(${idx},'pr','pct')" onchange="facAgrupar('pr')" title="% del lote">
+      <span style="font-size:10px;color:var(--text3)">o ha</span>
+      <input type="number" id="pr-fh-${idx}" min="0" step="0.1" placeholder="ha" class="fi" style="width:58px" oninput="facSync(${idx},'pr','ha')" onchange="facAgrupar('pr')" title="Hectáreas del lote a las que se aplica este producto (subárea). El % se calcula solo.">
+      <span id="pr-fr-${idx}" style="font-size:10px;color:var(--text3)"></span>
     </div>
     <div class="pr-hide-m" style="display:flex;align-items:center;gap:3px">
       <span style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace">USD</span>
@@ -11215,7 +11255,9 @@ function addProdRow(data=null){
       const pi=document.getElementById('pr-precio-'+idx);
       if(prod?.precio && pi && !pi.value) pi.value=prod.precio;
     }
+    try{facSync(idx,'pr','pct');}catch(e){}
     calcCostoRow(idx);
+    try{facAgrupar('pr');}catch(e){}
   },50);
   document.getElementById('prod-rows').appendChild(d);
   prodSelectMejorar(d.querySelector('select'));
@@ -12719,7 +12761,7 @@ function renderOT(){
 // Editar la dosis directamente desde la OT — se guarda en el/los relevamiento(s)
 // de origen (bidireccional) y la OT se reconstruye (el lote puede pasar a
 // agruparse con otro tratamiento, o separarse, según la nueva dosis).
-function actualizarDosisOT(productoId,relevIdsCsv,nuevoValor){
+function actualizarDosisOT(productoId,relevIdsCsv,nuevoValor,fac){
   const nueva=parseFloat(nuevoValor);
   if(isNaN(nueva)||nueva<=0){mostrarSnackbar('⚠️ Dosis inválida');buildOTFromIds(window._otCurrentIds||[],true);return;}
   const ids=relevIdsCsv.split(',').filter(Boolean);
@@ -12727,7 +12769,7 @@ function actualizarDosisOT(productoId,relevIdsCsv,nuevoValor){
   ids.forEach(rid=>{
     const r=_otResolverId(rid);if(!r)return;
     (r.productos||[]).forEach(p=>{
-      if(p.productoId===productoId){
+      if(p.productoId===productoId&&(fac===undefined||Math.abs(Math.round((p.factor!==undefined?p.factor:1)*1000)/1000-fac)<0.0015)){
         if(r.historial&&p.dosis!==nueva)r.historial.push({fecha:hoyLocal(),texto:`${DB.productos.find(x=>x.id===productoId)?.nombre||'?'}: ${p.dosis}${p.unidad||''} → ${nueva}${p.unidad||''} (desde la OT)`});
         p.dosis=nueva;cambios++;
       }
@@ -12786,7 +12828,7 @@ function ajustarTotalProductoOT(productoId,nuevoValor){
 // aplicaciones del bloque (si es un tratamiento unificado de varios lotes, se
 // saca de todas por igual; para sacarlo de una sola, primero desunificar
 // editando la dosis de ese lote para que se separe del grupo).
-function eliminarProductoOT(productoId,relevIdsCsv){
+function eliminarProductoOT(productoId,relevIdsCsv,fac){
   confirmarAccion('¿Quitar este producto del tratamiento? Se saca de la/las aplicación(es) de origen.',()=>{
     const ids=relevIdsCsv.split(',').filter(Boolean);
     let cambios=0;
@@ -12794,7 +12836,7 @@ function eliminarProductoOT(productoId,relevIdsCsv){
       const r=_otResolverId(rid);if(!r)return;
       const antes=(r.productos||[]).length;
       const nombreQuitado=DB.productos.find(x=>x.id===productoId)?.nombre||'?';
-      r.productos=(r.productos||[]).filter(p=>p.productoId!==productoId);
+      r.productos=(r.productos||[]).filter(p=>!(p.productoId===productoId&&(fac===undefined||Math.abs(Math.round((p.factor!==undefined?p.factor:1)*1000)/1000-fac)<0.0015)));
       if((r.productos||[]).length<antes){
         cambios++;
         if(r.historial)r.historial.push({fecha:hoyLocal(),texto:`Se quitó ${nombreQuitado} (desde la OT)`});
@@ -12914,7 +12956,7 @@ function buildOTFromIds(ids,keep,existing){
   Object.values(grupos).forEach(grupo=>{
     // Agrupar lotes por tratamiento idéntico
     const loteArr=Object.values(grupo.lotes);
-    const tKey=lt=>(lt.relevs[0].productos||[]).map(p=>p.productoId+':'+p.dosis+':'+p.unidad).sort().join('|');
+    const tKey=lt=>(lt.relevs[0].productos||[]).map(p=>p.productoId+':'+p.dosis+':'+p.unidad+':'+(p.factor!==undefined?p.factor:1)).sort().join('|');
     const grpTrat={};
     loteArr.forEach(lt=>{const k=tKey(lt);if(!grpTrat[k])grpTrat[k]=[];grpTrat[k].push(lt);});
     const loteBlocks=Object.values(grpTrat).map(lts=>{
@@ -12939,9 +12981,18 @@ function buildOTFromIds(ids,keep,existing){
         return (esGlifA?15.5:foA)-(esGlifB?15.5:foB);
       });
       const relevIdsAttr=relevIdsBlock.join(',');
-      const prodsRows=prodsOrdenados.map((p,i)=>{
+      // Si dentro del lote hay productos con distinta superficie (sectores), se muestran agrupados: "Todo el lote" / "Sector de X ha"
+      const _fk=q=>Math.round((q.factor!==undefined?q.factor:1)*1000)/1000;
+      const _ordSec=[...prodsOrdenados].sort((a,b)=>_fk(b)-_fk(a));
+      const _nSec=new Set(_ordSec.map(_fk)).size;
+      let _prevF=null,_nIn=0;
+      const prodsRows=_ordSec.map((p,i)=>{
         const prod=DB.productos.find(x=>x.id===p.productoId);if(!prod)return'';
         const factor=p.factor!==undefined?p.factor:1;
+        let _hdr='';
+        if(_nSec>1&&_fk(p)!==_prevF){_prevF=_fk(p);_nIn=0;const _haS=haG*factor,_fmtH=Math.round(_haS*10)/10;
+          _hdr=`<tr><td colspan="5" style="padding:8px 10px;font-size:12px;font-weight:700;background:${factor>=1?'var(--bg2)':'var(--amber-bg)'};border-left:4px solid ${factor>=1?'var(--accent)':'var(--amber)'}">${factor>=1?'🟩 TODO EL LOTE':'🟨 SECTOR'} · ${String(_fmtH).replace('.',',')} ha${factor<1?' ('+String(Math.round(factor*1000)/10).replace('.',',')+'% del lote)':''}</td></tr>`;}
+        _nIn++;
         const haEfectiva=haG*factor;
         // Fallback: si unidad no está en el relevamiento, buscar en catálogo
         const unidadRaw=p.unidad||prod.unidad||'';
@@ -12951,12 +13002,12 @@ function buildOTFromIds(ids,keep,existing){
         const totStr=haEfectiva?`${totBase.toFixed(2).replace(/\.?0+$/,'')||'0'} ${unidadBaseNombre}`:'—';
         // Info secundaria: tipo de producto + formulación (SC, CE, ME...) + superficie tratada si es parcial
         const formCorta=fl(prod.form);
-        const infoSec=[prod.tipo||'',formCorta&&formCorta!=='—'?formCorta:'',factor<1?`${Math.round(factor*100)}% del lote (${haEfectiva.toFixed(1)} ha)`:''].filter(Boolean).join(' · ');
-        return `<tr><td style="padding:7px 6px;text-align:center"><span class="ot-orden-badge" title="Orden de carga sugerido">${i+1}</span></td>`
+        const infoSec=[prod.tipo||'',formCorta&&formCorta!=='—'?formCorta:'',factor<1?`${(Math.round(factor*1000)/10)}% del lote (${haEfectiva.toFixed(1)} ha)`:''].filter(Boolean).join(' · ');
+        return _hdr+`<tr><td style="padding:7px 6px;text-align:center"><span class="ot-orden-badge" title="Orden de carga sugerido">${_nIn}</span></td>`
           +`<td style="font-size:13px;padding:7px 10px"><strong>${prod.nombre}</strong>${infoSec?`<div style="font-size:10px;color:var(--text3);margin-top:1px">${infoSec}</div>`:''}</td>`
-          +`<td class="mono" style="font-size:14px;font-weight:700;white-space:nowrap;padding:7px 10px"><input type="number" step="0.01" value="${fmtDosis(p.dosis,p.unidad)}" class="fi" style="width:64px;padding:2px 5px;font-size:13px;font-weight:700" title="Editar dosis — se guarda en el/los relevamiento(s) de origen" onchange="actualizarDosisOT('${p.productoId}','${relevIdsAttr}',this.value)"> ${p.unidad||prod.unidad||'—'}</td>`
+          +`<td class="mono" style="font-size:14px;font-weight:700;white-space:nowrap;padding:7px 10px"><input type="number" step="0.01" value="${fmtDosis(p.dosis,p.unidad)}" class="fi" style="width:64px;padding:2px 5px;font-size:13px;font-weight:700" title="Editar dosis — se guarda en el/los relevamiento(s) de origen" onchange="actualizarDosisOT('${p.productoId}','${relevIdsAttr}',this.value,${_fk(p)})"> ${p.unidad||prod.unidad||'—'}</td>`
           +`<td class="mono" style="font-size:14px;font-weight:700;color:var(--accent2);white-space:nowrap;padding:7px 10px">${totStr}</td>`
-          +`<td class="no-print" style="text-align:center;padding:7px 4px"><button onclick="eliminarProductoOT('${p.productoId}','${relevIdsAttr}')" title="Quitar este producto" style="background:none;border:none;color:#c0392b;cursor:pointer;font-size:14px;line-height:1">✕</button></td></tr>`;
+          +`<td class="no-print" style="text-align:center;padding:7px 4px"><button onclick="eliminarProductoOT('${p.productoId}','${relevIdsAttr}',${_fk(p)})" title="Quitar este producto" style="background:none;border:none;color:#c0392b;cursor:pointer;font-size:14px;line-height:1">✕</button></td></tr>`;
       }).join('');
       const obsRows=(()=>{
         // Recopilar obs de todos los lotes del grupo, etiquetando con nombre del lote
@@ -14145,7 +14196,7 @@ function addProdRowApl(data=null){
   d.id='adpr-'+idx;d.style.cssText='display:flex;gap:8px;margin-bottom:7px;flex-wrap:wrap;align-items:center';
   const opts=productosOrdenados().map(pr=>`<option value="${pr.id}"${data?.productoId===pr.id?' selected':''}>${pr.nombre} (${pr.tipo||'—'})</option>`).join('');
   const precioGuardado=data?.precioUSD||'';
-  const factorGuardado=data?.factor!==undefined?Math.round((data.factor)*100):100;
+  const factorGuardado=data?.factor!==undefined?Math.round((data.factor)*1000)/10:100;
   d.innerHTML=`
     <select id="adpr-p-${idx}" class="fi" style="flex:2;min-width:140px" onchange="autoFillPrecio(${idx},'adpr')"><option value="">Producto...</option>${opts}</select>
     <input type="number" id="adpr-d-${idx}" value="${data?.dosis||''}" step="0.01" placeholder="Dosis" class="fi" style="width:78px" oninput="calcCostoRow(${idx},'adpr')">
@@ -14168,7 +14219,10 @@ function addProdRowApl(data=null){
     </div>
     <div style="display:flex;align-items:center;gap:3px;flex-shrink:0" title="% del lote al que se aplica este producto (100% = todo el lote)">
       <span style="font-size:10px;color:var(--text3)">%lote</span>
-      <input type="number" id="adpr-f-${idx}" value="${factorGuardado}" min="1" max="100" step="1" placeholder="100" class="fi" style="width:54px" oninput="calcCostoRow(${idx},'adpr')" title="% del lote">
+      <input type="number" id="adpr-f-${idx}" value="${factorGuardado}" min="0.1" max="100" step="0.1" placeholder="100" class="fi" style="width:58px" oninput="facSync(${idx},'adpr','pct')" onchange="facAgrupar('adpr')" title="% del lote">
+      <span style="font-size:10px;color:var(--text3)">o ha</span>
+      <input type="number" id="adpr-fh-${idx}" min="0" step="0.1" placeholder="ha" class="fi" style="width:58px" oninput="facSync(${idx},'adpr','ha')" onchange="facAgrupar('adpr')" title="Hectáreas del lote a las que se aplica este producto (subárea). El % se calcula solo.">
+      <span id="adpr-fr-${idx}" style="font-size:10px;color:var(--text3)"></span>
     </div>
     <div class="pr-hide-m" style="display:flex;align-items:center;gap:3px">
       <span style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace">USD</span>
@@ -14184,6 +14238,8 @@ function addProdRowApl(data=null){
       const pi=document.getElementById('adpr-precio-'+idx);
       if(prod?.precio&&pi&&!pi.value)pi.value=prod.precio;
     }
+    try{facSync(idx,'adpr','pct');}catch(e){}
+    try{facAgrupar('adpr');}catch(e){}
     calcCostoRow(idx,'adpr');
   },50);
 }
