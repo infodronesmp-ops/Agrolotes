@@ -465,7 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v357</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v358</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -6212,12 +6212,15 @@ function adjFilaHtml(ico,titulo,sub,actual,onclick,extra){
     <div style="font-size:12.5px;font-weight:500">${ico} ${hEsc(titulo)}${actual?' <span class="badge bg-green">adjunto ahora</span>':''}${extra||''}</div>
     <div class="muted" style="font-size:11px">${hEsc(sub)}</div></div>`;
 }
+// Lote que está elegido AHORA en el formulario (puede ser distinto del guardado si recién lo cambiaste o duplicaste la actividad)
+function _actLoteActual(a){return document.getElementById('act-lote-id')?.value||(a&&a.loteId)||'';}
 function abrirAdjuntarRelev(){
   const a=DB.actividades.find(x=>x.id===_editActId);
   if(!a||!a.loteId){mostrarSnackbar('Guardá primero la actividad','amber');return;}
-  _adjCtx={modo:'relev',actId:a.id};
-  const lote=_findLote(l=>l.id===a.loteId);
-  const rels=DB.relevamientos.filter(r=>r.loteId===a.loteId&&!r.borrado&&r.estado!=='Borrador').sort((x,y)=>(y.fecha||y.fechaLimite||y.fechaInicio||'').localeCompare(x.fecha||x.fechaLimite||x.fechaInicio||''));
+  const lidAct=_actLoteActual(a);
+  _adjCtx={modo:'relev',actId:a.id,loteId:lidAct};
+  const lote=_findLote(l=>l.id===lidAct);
+  const rels=DB.relevamientos.filter(r=>r.loteId===lidAct&&!r.borrado&&r.estado!=='Borrador').sort((x,y)=>(y.fecha||y.fechaLimite||y.fechaInicio||'').localeCompare(x.fecha||x.fechaLimite||x.fechaInicio||''));
   const acts=r=>DB.actividades.filter(x=>x.relevId===r.id&&!x.borrado&&x.id!==a.id);
   const fila=r=>{
     const diag=(r.malezas||[]).map(m=>m.nombre).filter(Boolean);
@@ -6235,7 +6238,9 @@ function abrirAdjuntarRelev(){
 }
 function adjuntarRelevAAct(rid){
   const a=DB.actividades.find(x=>x.id===(_adjCtx&&_adjCtx.actId));if(!a)return;
-  a.relevId=rid;save();
+  a.relevId=rid;
+  {const rv=DB.relevamientos.find(x=>x.id===rid);if(rv&&rv.loteId&&rv.loteId!==a.loteId){a.loteId=rv.loteId;a.clienteId=rv.clienteId||a.clienteId;a.campoId=rv.campoId||a.campoId;}}
+  save();
   closeModal('modal-adjuntar');
   actPintarOrigen(a);
   if(document.getElementById('act-m-body'))renderActividadesMaster();
@@ -6248,8 +6253,9 @@ function crearRelevParaAct(){
   openModalRelev(null);
   window._volverAAct=a.id;window._relevLigarActId=a.id;
   setTimeout(()=>{
-    const cf=document.getElementById('r-cli-filtro');if(cf&&a.clienteId)cf.value=a.clienteId;
-    if(a.loteId)rLoteComboSelect(a.loteId);
+    const _lx=(_adjCtx&&_adjCtx.loteId)||a.loteId;const _ll=_lx?_findLote(x=>x.id===_lx):null;
+    const cf=document.getElementById('r-cli-filtro');if(cf&&(_ll?.clienteId||a.clienteId))cf.value=_ll?.clienteId||a.clienteId;
+    if(_lx)rLoteComboSelect(_lx);
   },60);
 }
 // Desde el relevamiento: adjuntarle una actividad que ya existe
@@ -14425,7 +14431,8 @@ function saveActividad(){
   const fechaFin=document.getElementById('act-fecha-fin')?.value||'';
   {const fIniV=document.getElementById('act-fecha')?.value||'';if(estado==='Pendiente'&&fIniV&&fechaFin&&fIniV>fechaFin){alert('La fecha de inicio no puede ser posterior a la fecha límite');return;}}
   const existente=_editActId?DB.actividades.find(a=>a.id===_editActId):null;
-  const relevIdPrevio=existente?existente.relevId:(window._actNuevaRelevId||null);
+  let relevIdPrevio=existente?existente.relevId:(window._actNuevaRelevId||null);
+  if(relevIdPrevio){const _rv=DB.relevamientos.find(x=>x.id===relevIdPrevio);if(_rv&&_rv.loteId&&_rv.loteId!==_actLoteCtx.loteId)relevIdPrevio=null;}
   const obj={
     id:_editActId||uid(),
     loteId:_actLoteCtx.loteId,
