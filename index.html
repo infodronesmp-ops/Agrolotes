@@ -465,7 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v360</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v361</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -1665,6 +1665,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
         <div class="ch"><span class="ct">💊 Soluciones recomendadas</span>
           <div class="rf" style="gap:6px">
             <button class="btn bs bsm" onclick="openModalProductoDesdeRelev()">+ Nuevo producto/servicio</button>
+            <button class="btn bs bsm" onclick="facDividirAbrir('pr')" title="Tratamientos distintos dentro del mismo lote: dividir en sectores con sus propios productos y dosis">✂️ Dividir lote</button>
             <button class="btn bp bsm hdr-add" onclick="addProdRow()">+ Agregar</button>
           </div></div>
         <div class="cb" id="prod-rows"></div>
@@ -1932,6 +1933,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
           </div>
           <div class="card mb12">
             <div class="ch"><span class="ct">💊 Productos de esta aplicación</span>
+              <button class="btn bs bsm" onclick="facDividirAbrir('adpr')" title="Tratamientos distintos dentro del mismo lote: dividir en sectores con sus propios productos y dosis">✂️ Dividir lote</button>
               <button class="btn bp bsm" onclick="addProdRowApl()">+ Agregar</button>
               <button class="btn bs bsm" onclick="openModalProductoDesdeActividad()">+ Nuevo producto/servicio</button>
             </div>
@@ -11150,16 +11152,52 @@ function facAgrupar(pfx){
   const hayResto=!grupos.has(100)&&parciales.length&&suma<99.9;
   if(fs.length<2&&!hayResto)return;
   const fmt=n=>(Math.round(n*100)/100).toString().replace('.',',');
-  const hd=(f,vacio)=>{
+  const compl=!grupos.has(100)&&parciales.length>=2&&suma>=99.9&&suma<=100.1;
+  const hd=(f,vacio,n)=>{
     const d=document.createElement('div');d.className='fac-hd';
     const ha=haL?haL*f/100:0;
-    const tit=f>=100?'🟩 Todo el lote'+(haL?' · '+fmt(ha)+' ha':''):(vacio?'⬜ Resto del lote':'🟨 Sector')+(haL?' · '+fmt(ha)+' ha':'')+' ('+fmt(f)+'%)';
+    const tit=f>=100?'🟩 Todo el lote'+(haL?' · '+fmt(ha)+' ha':''):(vacio?'⬜ Resto del lote':(compl?'🟨 Sector '+n:'🟨 Sector'))+(haL?' · '+fmt(ha)+' ha':'')+' ('+fmt(f)+'%)';
     d.style.cssText='display:flex;align-items:center;gap:10px;margin:12px 0 6px;padding:5px 9px;border-radius:var(--r);font-size:12px;font-weight:700;background:'+(f>=100?'var(--bg2)':vacio?'var(--bg2)':'var(--amber-bg)')+';border-left:3px solid '+(f>=100?'var(--accent)':'var(--amber)');
-    d.innerHTML='<span>'+tit+(vacio?' <span style="font-weight:400;opacity:.7">— todavía sin productos</span>':'')+'</span><button type="button" class="btn bs bxs" style="margin-left:auto" onclick="facAgregarEn(\''+pfx+'\','+f+')">＋ Agregar producto acá</button>';
+    d.innerHTML='<span>'+tit+(vacio?' <span style="font-weight:400;opacity:.7">— todavía sin productos</span>':'')+'</span><button type="button" class="btn bs bxs" style="margin-left:auto" onclick="facAgregarEn(\''+pfx+'\','+f+')">＋ Agregar producto acá</button>'+(compl&&n===1?'<button type="button" class="btn bs bxs" onclick="facDeshacer(\''+pfx+'\')" title="Volver a un solo lote">↩ Unir</button>':'');
     return d;
   };
-  fs.forEach(f=>{cont.appendChild(hd(f,false));grupos.get(f).forEach(r=>cont.appendChild(r));});
+  fs.forEach((f,k)=>{cont.appendChild(hd(f,false,k+1));grupos.get(f).forEach(r=>cont.appendChild(r));});
   if(hayResto){const f=Math.round((100-suma)*10)/10;cont.appendChild(hd(f,true));}
+}
+function _facDatosFila(pfx,r){const i=r.id.split('-').pop(),g=k=>document.getElementById(pfx+'-'+k+'-'+i);
+  return{productoId:g('p')?.value||'',dosis:parseFloat(g('d')?.value)||'',unidad:g('u')?.value||'',precioUSD:parseFloat(g('precio')?.value)||'',factor:(parseFloat(g('f')?.value)||100)/100};}
+function facDividirAbrir(pfx){
+  const cont=document.getElementById(pfx==='adpr'?'act-apl-prod-rows':'prod-rows');if(!cont)return;
+  const haL=haLoteModal(pfx);
+  if(!haL){mostrarSnackbar('Primero elegí el lote (para saber las hectáreas)','amber');return;}
+  if(cont.querySelector('.fac-div')){cont.querySelector('.fac-div').remove();return;}
+  const d=document.createElement('div');d.className='fac-div';
+  d.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:9px 11px;border-radius:var(--r);background:var(--amber-bg);border:1px solid var(--amber)';
+  d.innerHTML='<span style="font-size:12px;font-weight:600">✂️ El lote tiene '+haL+' ha. ¿Cuántas ha tiene el <strong>sector 2</strong>?</span><input type="number" class="fi" id="fac-div-ha" min="0.1" max="'+haL+'" step="0.1" style="width:80px" placeholder="ha"><span style="font-size:11px;opacity:.8">El sector 1 queda con el resto. Los productos se copian a los dos sectores para que solo cambies lo distinto.</span><button type="button" class="btn bp bsm" onclick="facDividir(\''+pfx+'\')">Dividir</button><button type="button" class="btn bs bsm" onclick="this.parentNode.remove()">Cancelar</button>';
+  cont.insertBefore(d,cont.firstChild);setTimeout(()=>document.getElementById('fac-div-ha')?.focus(),30);
+}
+function facDividir(pfx){
+  const cont=document.getElementById(pfx==='adpr'?'act-apl-prod-rows':'prod-rows');if(!cont)return;
+  const haL=haLoteModal(pfx),h=parseFloat(document.getElementById('fac-div-ha')?.value);
+  if(!h||h<=0||h>=haL){mostrarSnackbar('Poné las ha del sector 2 (menos que las '+haL+' ha del lote)','amber');return;}
+  const rows=[...cont.children].filter(x=>new RegExp('^'+pfx+'-\\d+$').test(x.id));
+  if(!rows.length){mostrarSnackbar('Primero cargá los productos del lote; después lo dividís','amber');return;}
+  if(rows.some(r=>(_facDatosFila(pfx,r).factor)<0.9995)){mostrarSnackbar('Ya hay sectores: cambiá las ha de cada producto, o tocá ↩ Unir','amber');return;}
+  const f2=Math.round(h/haL*10000)/100,f1=Math.round((100-f2)*100)/100;
+  const copias=rows.map(r=>_facDatosFila(pfx,r));
+  rows.forEach(r=>{const i=r.id.split('-').pop();const fe=document.getElementById(pfx+'-f-'+i);if(fe){fe.value=f1;facSync(+i,pfx,'pct');}});
+  copias.forEach(c=>{c.factor=f2/100;if(pfx==='adpr')addProdRowApl(c);else addProdRow(c);});
+  cont.querySelector('.fac-div')?.remove();
+  setTimeout(()=>facAgrupar(pfx),120);
+}
+function facDeshacer(pfx){
+  confirmarAccion('¿Volver a un solo lote? Se quitan los productos de los demás sectores y el sector 1 queda con todo el lote.',()=>{
+    const cont=document.getElementById(pfx==='adpr'?'act-apl-prod-rows':'prod-rows');if(!cont)return;
+    const rows=[...cont.children].filter(x=>new RegExp('^'+pfx+'-\\d+$').test(x.id));
+    const fs=rows.map(r=>_facDatosFila(pfx,r).factor),mx=Math.max(...fs);
+    rows.forEach((r,k)=>{if(fs[k]<mx-0.0005)r.remove();else{const i=r.id.split('-').pop(),fe=document.getElementById(pfx+'-f-'+i);if(fe){fe.value=100;facSync(+i,pfx,'pct');}}});
+    facAgrupar(pfx);
+  },'Unir');
 }
 function facAgregarEn(pfx,f){if(pfx==='adpr')addProdRowApl({factor:f/100});else addProdRow({factor:f/100});setTimeout(()=>facAgrupar(pfx),80);}
 function calcCostoRow(idx,pfx='pr'){
@@ -12985,14 +13023,20 @@ function buildOTFromIds(ids,keep,existing){
       const _fk=q=>Math.round((q.factor!==undefined?q.factor:1)*1000)/1000;
       const _ordSec=[...prodsOrdenados].sort((a,b)=>_fk(b)-_fk(a));
       const _nSec=new Set(_ordSec.map(_fk)).size;
+      const _fsU=[...new Set(_ordSec.map(_fk))];const _sumF=_fsU.reduce((t,f)=>t+f,0);const _compl=_fsU.length>=2&&_fsU.every(f=>f<1)&&Math.abs(_sumF-1)<0.003;
       let _prevF=null,_nIn=0;
       const prodsRows=_ordSec.map((p,i)=>{
         const prod=DB.productos.find(x=>x.id===p.productoId);if(!prod)return'';
         const factor=p.factor!==undefined?p.factor:1;
         let _hdr='';
         if(_nSec>1&&_fk(p)!==_prevF){_prevF=_fk(p);_nIn=0;const _haS=haG*factor,_fmtH=Math.round(_haS*10)/10;
-          _hdr=`<tr><td colspan="5" style="padding:8px 10px;font-size:12px;font-weight:700;background:${factor>=1?'var(--bg2)':'var(--amber-bg)'};border-left:4px solid ${factor>=1?'var(--accent)':'var(--amber)'}">${factor>=1?'🟩 TODO EL LOTE':'🟨 SECTOR'} · ${String(_fmtH).replace('.',',')} ha${factor<1?' ('+String(Math.round(factor*1000)/10).replace('.',',')+'% del lote)':''}</td></tr>`;}
+          _hdr=`<tr><td colspan="5" style="padding:8px 10px;font-size:12px;font-weight:700;background:${factor>=1?'var(--bg2)':'var(--amber-bg)'};border-left:4px solid ${factor>=1?'var(--accent)':'var(--amber)'}">${factor>=1?'🟩 TODO EL LOTE':(_compl?'🟨 SECTOR '+(_fsU.indexOf(_fk(p))+1):'🟨 SECTOR')} · ${String(_fmtH).replace('.',',')} ha${factor<1?' ('+String(Math.round(factor*1000)/10).replace('.',',')+'% del lote)':''}</td></tr>`;}
         _nIn++;
+        // En sectores que se complementan: marcar qué cambia respecto del otro sector (así el aplicador ve lo distinto de un vistazo)
+        let _dif='';
+        if(_compl){const otros=_ordSec.filter(q=>_fk(q)!==_fk(p)&&q.productoId===p.productoId);
+          if(!otros.length)_dif='⚠️ SOLO EN ESTE SECTOR';
+          else if(otros.some(q=>Math.abs((q.dosis||0)-(p.dosis||0))>1e-9||(q.unidad||'')!==(p.unidad||'')))_dif='⚠️ DOSIS DISTINTA (en el otro sector: '+otros.map(q=>fmtDosis(q.dosis,q.unidad)+' '+(q.unidad||'')).join(' / ')+')';}
         const haEfectiva=haG*factor;
         // Fallback: si unidad no está en el relevamiento, buscar en catálogo
         const unidadRaw=p.unidad||prod.unidad||'';
@@ -13002,7 +13046,7 @@ function buildOTFromIds(ids,keep,existing){
         const totStr=haEfectiva?`${totBase.toFixed(2).replace(/\.?0+$/,'')||'0'} ${unidadBaseNombre}`:'—';
         // Info secundaria: tipo de producto + formulación (SC, CE, ME...) + superficie tratada si es parcial
         const formCorta=fl(prod.form);
-        const infoSec=[prod.tipo||'',formCorta&&formCorta!=='—'?formCorta:'',factor<1?`${(Math.round(factor*1000)/10)}% del lote (${haEfectiva.toFixed(1)} ha)`:''].filter(Boolean).join(' · ');
+        const infoSec=[prod.tipo||'',formCorta&&formCorta!=='—'?formCorta:'',factor<1?`${(Math.round(factor*1000)/10)}% del lote (${haEfectiva.toFixed(1)} ha)`:'',_dif].filter(Boolean).join(' · ');
         return _hdr+`<tr><td style="padding:7px 6px;text-align:center"><span class="ot-orden-badge" title="Orden de carga sugerido">${_nIn}</span></td>`
           +`<td style="font-size:13px;padding:7px 10px"><strong>${prod.nombre}</strong>${infoSec?`<div style="font-size:10px;color:var(--text3);margin-top:1px">${infoSec}</div>`:''}</td>`
           +`<td class="mono" style="font-size:14px;font-weight:700;white-space:nowrap;padding:7px 10px"><input type="number" step="0.01" value="${fmtDosis(p.dosis,p.unidad)}" class="fi" style="width:64px;padding:2px 5px;font-size:13px;font-weight:700" title="Editar dosis — se guarda en el/los relevamiento(s) de origen" onchange="actualizarDosisOT('${p.productoId}','${relevIdsAttr}',this.value,${_fk(p)})"> ${p.unidad||prod.unidad||'—'}</td>`
