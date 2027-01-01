@@ -465,7 +465,7 @@ hr{border:none;border-top:1px solid var(--border);margin:12px 0;}
 <div class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 <!-- SIDEBAR -->
 <nav class="sidebar">
-  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v361</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
+  <div class="brand"><h1>🌱 AgroLotes</h1><small>Relevamientos y OT · <span title="Versión de la app instalada">v362</span></small><div id="fb-status" onclick="_fbSyncPending=true;_fbSync()" title="Tocá para sincronizar ahora" style="font-size:10px;margin-top:4px;cursor:pointer;color:var(--text3)">☁️ Conectando...</div><div onclick="repararApp()" title="Borra la copia de la página guardada en este navegador y la recarga. No toca tus datos." style="font-size:10px;margin-top:3px;cursor:pointer;color:var(--text3);text-decoration:underline">🧹 Reparar (si abre lento)</div></div>
   <div class="nav-sec">
     <span class="nav-lbl">Principal</span>
     <button class="nb" onclick="navTo('rapido')" style="font-weight:700"><span>📱</span> Relevamiento rápido</button>
@@ -13105,7 +13105,8 @@ function buildOTFromIds(ids,keep,existing){
   // RESUMEN TOTAL DE PRODUCTOS (va al final)
   const resumenProds=allProds.map((ap,i)=>{
     let tot=0;let uRef='';
-    relevs.forEach(r=>{const p=(r.productos||[]).find(x=>x.productoId===ap.pid);if(p&&r.loteHa){const f=p.factor!==undefined?p.factor:1;const uRaw=p.unidad||DB.productos.find(x=>x.id===ap.pid)?.unidad||'';const {valor,unidad}=totalBaseUnidad(p.dosis,r.loteHa,uRaw);tot+=valor*f;uRef=unidad;}});
+    // Un mismo producto puede estar más de una vez en la misma aplicación (un renglón por sector): se suman TODOS
+    relevs.forEach(r=>{(r.productos||[]).filter(x=>x.productoId===ap.pid).forEach(p=>{if(r.loteHa){const f=p.factor!==undefined?p.factor:1;const uRaw=p.unidad||DB.productos.find(x=>x.id===ap.pid)?.unidad||'';const {valor,unidad}=totalBaseUnidad(p.dosis,r.loteHa,uRaw);tot+=valor*f;uRef=unidad;}});});
     {const _dd=_ex?.totDecl?.[ap.pid];if(_dd&&Math.abs(_dd.calc-tot)<1e-6)tot=_dd.v;} // total declarado (las dosis por lote van redondeadas)
     const refP=relevs.flatMap(r=>r.productos||[]).find(p=>p.productoId===ap.pid);
     const infoSec=[ap.tipo||'',ap.fl&&ap.fl!=='—'?ap.fl:''].filter(Boolean).join(' · ');
